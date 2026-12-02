@@ -88,7 +88,7 @@ async function ingestEvents(request: Request, env: Env): Promise<Response> {
 
 /** 기록 보기 (비밀번호 필요) */
 async function readStats(request: Request, env: Env, url: URL): Promise<Response> {
-  if (!env.STATS_KEY) throw new HttpError(503, '서버에 STATS_KEY가 아직 없어요');
+  if (!env.STATS_KEY) throw new HttpError(503, '기록 보기가 아직 준비되지 않았어요');
   const auth = request.headers.get('Authorization') ?? '';
   if (auth !== `Bearer ${env.STATS_KEY}`) throw new HttpError(401, '비밀번호가 맞지 않아요');
   const days = Math.min(90, Math.max(1, Number(url.searchParams.get('days')) || 14));
