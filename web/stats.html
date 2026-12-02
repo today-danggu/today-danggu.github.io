@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>오늘도 당구 기록</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* 게임과 같은 어두운 당구장 톤. 넓으면 2열 카드, 좁으면 1열 */
+:root{
+  --bg:#12161b; --panel:#1a2028; --panel-2:#222a34; --line:#2c3541; --fg:#e8e2d4; --muted:#8d96a3;
+  --brass:#d4a64b; --cloth:#2f6fb6; --good:#5bbf7a; --bad:#e0645a;
+  --f-display:"Black Han Sans","IBM Plex Sans KR",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--f-body);padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font:400 30px/1.1 var(--f-display);margin:0;letter-spacing:.01em}
+h1 span{color:var(--brass)}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,input,button{font:inherit;color:var(--fg);background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:7px 10px}
+button{cursor:pointer;font-weight:600}
+button.primary{background:var(--brass);color:#1a1408;border-color:var(--brass)}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.login{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px;max-width:460px}
+.login form{display:flex;gap:8px;flex-wrap:wrap}
+.login input{flex:1;min-width:0}
+.err{color:var(--bad);font-size:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tile .v{font:600 26px/1.1 var(--f-mono);font-variant-numeric:tabular-nums}
+.tile .l{color:var(--muted);font-size:12.5px;margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:14px}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;min-width:0;display:flex;flex-direction:column;gap:10px}
+section.card h2{font-size:16px;margin:0;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+section.card h2 small{color:var(--muted);font-weight:500;font-size:12.5px}
+.note{color:var(--muted);font-size:12.5px;margin:0}
+.bars{display:flex;flex-direction:column;gap:6px}
+.br{display:grid;grid-template-columns:minmax(92px,auto) 1fr 92px;gap:10px;align-items:center;font-size:13.5px}
+.br .lab{white-space:nowrap}
+.br .track{height:14px;background:var(--panel-2);border-radius:7px;overflow:hidden}
+.br .fill{height:100%;background:var(--cloth);border-radius:7px}
+.br.hi .fill{background:var(--brass)}
+.br.hi .lab{color:var(--brass);font-weight:700}
+.br.bad .fill{background:var(--bad)}
+.br.good .fill{background:var(--good)}
+.br .num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.br .num em{font-style:normal;color:var(--muted)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12.5px}
+td{font-family:var(--f-mono)}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
+@media (prefers-reduced-motion:no-preference){.br .fill{transition:width .4s ease}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>오늘도 당구 <span>기록</span></h1>
+      <div class="sub" id="range">익명 사용 기록 · 한국 시간 기준 날짜별</div>
+    </div>
+    <div class="bar" id="filters" hidden>
+      <select id="days" aria-label="기간"><option value="7">최근 7일</option><option value="14" selected>최근 14일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
+      <select id="plat" aria-label="플랫폼"><option value="">전체 플랫폼</option><option value="ios">iOS</option><option value="android">안드로이드</option><option value="web">웹</option></select>
+      <select id="ver" aria-label="버전"><option value="">모든 버전</option></select>
+      <select id="mode" aria-label="방식"><option value="">모든 방식</option><option value="solo">혼자하기</option><option value="duo">같이하기</option><option value="online">온라인</option></select>
+      <button type="button" id="reload">새로고침</button>
+    </div>
+  </header>
+
+  <div class="login" id="login">
+    <b>비밀번호를 넣어 주세요</b>
+    <p class="note">GitHub 저장소 Secrets의 STATS_KEY 값이에요. 이 기기에만 기억해요.</p>
+    <form id="loginForm"><input id="key" type="password" autocomplete="current-password" aria-label="비밀번호"><button class="primary" type="submit">보기</button></form>
+    <div class="err" id="err" hidden></div>
+  </div>
+
+  <div id="out" hidden>
+    <div class="tiles" id="tiles"></div>
+    <div class="grid" style="margin-top:14px">
+      <section class="card">
+        <h2>한 번 켜서 몇 판까지 하나 <small>실행 대비 비율</small></h2>
+        <p class="note">금색이 지금 전면 광고 조건(5판)이에요. 5판까지 가는 실행이 적으면 전면 광고가 거의 안 나와요. 여러 번 켜서 5판을 채우는 경우는 여기 안 보여요.</p>
+        <div class="bars" id="sessBars"></div>
+      </section>
+      <section class="card">
+        <h2>전면 광고 <small>경기가 끝날 때 판단한 결과</small></h2>
+        <p class="note">판수 부족 = 앞 광고 뒤 5판이 안 됨 · 30분 안 됨 = 5판은 됐지만 시간 간격 · 준비 안 됨 = 광고를 못 불러옴</p>
+        <div class="bars" id="interBars"></div>
+      </section>
+      <section class="card">
+        <h2>안내선+ <small>한 판에 몇 번 썼나 (앱만)</small></h2>
+        <p class="note">3번을 다 써야 보상형 광고 버튼이 나와요.</p>
+        <div class="bars" id="itemBars"></div>
+      </section>
+      <section class="card">
+        <h2>보상형 광고 <small>버튼부터 보상까지</small></h2>
+        <div class="bars" id="rewardBars"></div>
+      </section>
+      <section class="card">
+        <h2>판당 걸린 시간</h2>
+        <div class="bars" id="durBars"></div>
+      </section>
+      <section class="card">
+        <h2>종목·방식별 끝낸 판</h2>
+        <div class="bars" id="kindBars"></div>
+      </section>
+    </div>
+    <section class="card" style="margin-top:14px">
+      <h2>날짜별</h2>
+      <div class="tw"><table id="daily"></table></div>
+    </section>
+  </div>
+</div>
+<script src="js/config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const API = ((window.DANGGU_CONFIG || {}).API_BASE || '').replace(/\/+$/, '');
+const KEY_STORE = 'danggu.statsKey';
+let data = null;
+const getKey = () => { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } };
+const setKey = v => { try { v ? localStorage.setItem(KEY_STORE, v) : localStorage.removeItem(KEY_STORE); } catch (e) {} };
+const fmt = n => Number(n || 0).toLocaleString('ko-KR');
+const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 + '%' : '–';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function fetchStats() {
+  const key = getKey(); if (!key) return showLogin();
+  $('err').hidden = true;
+  try {
+    const r = await fetch(`${API}/api/stats?days=${$('days').value}`, { headers: { Authorization: 'Bearer ' + key } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { if (r.status === 401) setKey(''); return showLogin(j.error || `불러오지 못했어요 (${r.status})`); }
+    data = j; $('login').hidden = true; $('filters').hidden = false; $('out').hidden = false;
+    const vers = [...new Set(j.counts.map(c => c.ver))].sort().reverse();
+    const cur = $('ver').value;
+    $('ver').innerHTML = '<option value="">모든 버전</option>' + vers.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    $('ver').value = vers.includes(cur) ? cur : '';
+    render();
+  } catch (e) { showLogin('서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
+}
+function showLogin(msg) {
+  $('login').hidden = false; $('out').hidden = true; $('filters').hidden = true;
+  if (msg) { $('err').textContent = msg; $('err').hidden = false; }
+}
+$('loginForm').addEventListener('submit', e => { e.preventDefault(); setKey($('key').value.trim()); fetchStats(); });
+$('days').addEventListener('change', fetchStats);
+$('reload').addEventListener('click', fetchStats);
+for (const id of ['plat', 'ver', 'mode']) $(id).addEventListener('change', render);
+
+function rows() {
+  const p = $('plat').value, v = $('ver').value, m = $('mode').value;
+  return data.counts.filter(c => (!p || c.plat === p) && (!v || c.ver === v) && (!m || c.mode === m || c.ev === 'open' || c.ev.startsWith('ad_') || c.ev.endsWith('_load')));
+}
+function sum(R, ev, k) { let n = 0; for (const c of R) if (c.ev === ev && (k == null || c.k === k)) n += c.n; return n; }
+function bars(el, items, total) {
+  const max = Math.max(1, ...items.map(i => i.n));
+  $(el).innerHTML = items.some(i => i.n) ? items.map(i => `<div class="br ${i.cls || ''}"><span class="lab">${i.label}</span><span class="track"><span class="fill" style="display:block;width:${(i.n / max * 100).toFixed(1)}%"></span></span><span class="num">${fmt(i.n)}${total ? ` <em>${pct(i.n, total)}</em>` : ''}</span></div>`).join('')
+    : '<div class="empty">아직 기록이 없어요</div>';
+}
+function render() {
+  const R = rows();
+  const p = $('plat').value, v = $('ver').value;
+  const devs = data.devices.filter(d => (!p || d.plat === p) && (!v || d.ver === v));
+  const days = []; for (let d = new Date(data.to + 'T00:00:00Z'); d >= new Date(data.from + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1)) days.push(d.toISOString().slice(0, 10));
+  $('range').textContent = `익명 사용 기록 · ${data.from} ~ ${data.to} (한국 시간)`;
+  const opens = sum(R, 'open'), ends = sum(R, 'game_end'), starts = sum(R, 'game_start');
+  const interShown = sum(R, 'inter_check', 'shown') - sum(R, 'inter_fail');
+  const devDays = devs.reduce((a, d) => a + d.n, 0);
+  $('tiles').innerHTML = [
+    [fmt(devDays), '기기 수 (날마다 센 합)'], [fmt(opens), '실행'], [fmt(starts), '시작한 판'], [fmt(ends), '끝낸 판'],
+    [opens ? (ends / opens).toFixed(2) : '–', '실행당 끝낸 판'], [fmt(Math.max(0, interShown)), '전면 광고 띄움'], [fmt(sum(R, 'reward_done')), '보상형 끝까지 봄'],
+  ].map(([v, l]) => `<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+
+  // 한 번 켜서 몇 판
+  bars('sessBars', Array.from({ length: 10 }, (_, i) => ({ label: i === 9 ? '10판 이상' : `${i + 1}판 이상`, n: sum(R, 'session_game', String(i + 1)), cls: i === 4 ? 'hi' : '' })), opens);
+  // 전면
+  const checks = sum(R, 'inter_check');
+  bars('interBars', [
+    { label: '띄움', n: sum(R, 'inter_check', 'shown'), cls: 'good' },
+    { label: '판수 부족', n: sum(R, 'inter_check', 'few_games') },
+    { label: '30분 안 됨', n: sum(R, 'inter_check', 'gap') },
+    { label: '준비 안 됨', n: sum(R, 'inter_check', 'not_loaded') + sum(R, 'inter_check', 'not_ready'), cls: 'bad' },
+    { label: '띄우다 실패', n: sum(R, 'inter_fail'), cls: 'bad' },
+    { label: '불러오기 성공', n: sum(R, 'inter_load', 'ok') },
+    { label: '불러오기 실패', n: sum(R, 'inter_load', 'fail'), cls: 'bad' },
+  ], checks);
+  // 안내선+
+  const ig = sum(R, 'item_game');
+  bars('itemBars', [0, 1, 2, 3, 4].map(k => ({ label: k === 4 ? '4번 (광고 충전)' : `${k}번`, n: sum(R, 'item_game', String(k)), cls: k >= 3 ? 'hi' : '' })), ig);
+  // 보상형
+  const offer = sum(R, 'reward_offer');
+  bars('rewardBars', [
+    { label: '버튼 보임', n: offer },
+    { label: '누름', n: sum(R, 'reward_click') },
+    { label: '준비 안 됨', n: sum(R, 'reward_notready'), cls: 'bad' },
+    { label: '끝까지 봄', n: sum(R, 'reward_done'), cls: 'good' },
+    { label: '중간에 닫음', n: sum(R, 'reward_skip', 'close') },
+    { label: '보여 주기 실패', n: sum(R, 'reward_skip', 'fail'), cls: 'bad' },
+    { label: '불러오기 실패', n: sum(R, 'reward_load', 'fail'), cls: 'bad' },
+  ], offer);
+  // 시간
+  bars('durBars', [['lt3', '3분 미만'], ['3-5', '3~5분'], ['5-10', '5~10분'], ['10-20', '10~20분'], ['20+', '20분 이상']].map(([k, label]) => ({ label, n: sum(R, 'game_end', k) })), ends);
+  // 종목·방식
+  const GN = { '4': '4구', '3': '3구', '8': '포켓볼' }, MN = { solo: '혼자', duo: '같이', online: '온라인' };
+  const kinds = {}; for (const c of R) if (c.ev === 'game_end') { const k = `${GN[c.game] || c.game} · ${MN[c.mode] || c.mode}`; kinds[k] = (kinds[k] || 0) + c.n; }
+  bars('kindBars', Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([label, n]) => ({ label, n })), ends);
+  // 날짜별
+  const by = (ev, day, k) => R.reduce((a, c) => a + (c.ev === ev && c.day === day && (k == null || c.k === k) ? c.n : 0), 0);
+  const head = '<tr><th>날짜</th><th>기기</th><th>실행</th><th>시작</th><th>끝낸 판</th><th>실행당 판</th><th>전면 띄움</th><th>안내선+ 사용</th><th>보상형 봄</th></tr>';
+  $('daily').innerHTML = head + days.map(d => {
+    const o = by('open', d), e = by('game_end', d), dv = devs.filter(x => x.day === d).reduce((a, x) => a + x.n, 0);
+    return `<tr><td>${d.slice(5).replace('-', '.')}</td><td>${fmt(dv)}</td><td>${fmt(o)}</td><td>${fmt(by('game_start', d))}</td><td>${fmt(e)}</td><td>${o ? (e / o).toFixed(2) : '–'}</td><td>${fmt(by('inter_check', d, 'shown'))}</td><td>${fmt(by('item_use', d))}</td><td>${fmt(by('reward_done', d))}</td></tr>`;
+  }).join('');
+}
+fetchStats();
+</script>
+</body>
+</html>

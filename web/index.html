@@ -806,7 +806,7 @@ function shoot() {
   if (!canAct()) return;
   hideLoupe(0);
   const plus = plusArmed && itemsAllowed() && itemLeft(cur) > 0;
-  if (plus) players[cur].itemUsed++;
+  if (plus) { players[cur].itemUsed++; track('item_use', players[cur].itemUsed); }
   if (net) { const c = cueBall(); net.myShot = net.state.seq + 1; netSend({ type: 'shot', ang: aim.ang, power: aim.power, hx: aim.hx, hy: aim.hy, ...(plus ? { plus: true } : {}), ...(POOL ? { cx: c.x, cy: c.y } : {}) }); }
   phase = 'stroke'; syncUI();
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -958,7 +958,7 @@ function gameOver(kind, msg, sub) {
     $('overTitle').innerHTML = `${esc(p.name)} <span>승리</span>`;
     $('overText').innerHTML = players.map(q => `${esc(q.name)} <b>${q.score}점</b> (샷 ${q.shots}, 하이런 ${q.high})`).join('<br>');
   }
-  $('over').hidden = false; syncUI(); appGameOverAd('local');
+  $('over').hidden = false; syncUI(); const endKey = 'local-' + (TRACK.gameT0 || Date.now()); gameEndTrack(endKey); appGameOverAd(endKey); // 판마다 다른 키 (같은 키면 두 번째 판부터 광고 판수를 세지 않았음)
 }
 
 let toastTimer;
@@ -1662,7 +1662,7 @@ segBind('segMode', 'mode', v => v); segBind('segGame', 'game', v => v); segBind(
 setupWinter();
 $('start').addEventListener('click', () => {
   if (cfg.mode === 'online') return createOnline();
-  leaveOnline(); $('menu').hidden = true; newGame(); applyLayout(); if (!tutSeen()) tutOpen();
+  leaveOnline(); $('menu').hidden = true; newGame(); gameBegin(); applyLayout(); if (!tutSeen()) tutOpen();
 });
 /* 게임 중에 연 설정 창은 닫고 하던 게임을 계속할 수 있다 (처음 화면·경기 끝 뒤에는 닫을 게임이 없다) */
 const PLAYING_PHASES = ['aim', 'place', 'stroke', 'moving', 'settle'];
@@ -1675,7 +1675,7 @@ $('menu').addEventListener('pointerdown', e => { if (e.target === $('menu')) clo
 $('btnRack').addEventListener('click', () => { if (net || phase === 'moving' || phase === 'stroke') return; if (POOL) return newGame(); rack(); autoAim(); });
 $('again').addEventListener('click', () => {
   if (net) { netSend({ type: 'rematch' }); $('again').disabled = true; $('again').textContent = '상대를 기다리는 중…'; return; }
-  $('over').hidden = true; newGame();
+  $('over').hidden = true; newGame(); gameBegin();
 });
 $('overMenu').addEventListener('click', () => { $('over').hidden = true; leaveOnline(true); $('menu').hidden = false; });
 
@@ -1685,6 +1685,55 @@ $('overMenu').addEventListener('click', () => { $('over').hidden = true; leaveOn
  * 상대 화면은 같은 샷을 재생한 뒤, 도착한 결과로 공 위치를 맞춘다.
  */
 const NICK_KEY = 'danggu.nick', ROOM_KEY = 'danggu.room';
+/* ---------- 사용 기록 (익명) ----------
+ * 날짜별 횟수만 서버에 쌓는다: 게임 시작·끝, 한 번 켜서 몇 판, 판당 시간, 안내선+ 사용, 광고가 뜨거나 못 뜬 이유.
+ * 개인 정보는 보내지 않는다. 기기마다 무작위 번호(did) 하나만 둬서 "하루에 몇 대" 세는 데만 쓴다.
+ */
+const TRACK = { q: [], ver: '', did: '', timer: null, off: false, sessionGames: 0, gameT0: 0, endKey: '', offered: new Set() };
+function trackInit() {
+  const T = TRACK, nat = window.DangguNative && window.DangguNative.isNative ? window.DangguNative : null;
+  T.off = location.protocol === 'file:' || /[?&]notrack/.test(location.search) || !apiBase();
+  T.plat = nat ? nat.platform : 'web';
+  T.did = load('danggu.did');
+  if (!T.did) { T.did = ((crypto.randomUUID && crypto.randomUUID()) || (Math.random().toString(36).slice(2) + Date.now().toString(36))).replace(/[^A-Za-z0-9]/g, '').slice(0, 32); store('danggu.did', T.did); }
+  if (nat) nat.App.getInfo().then(i => { T.ver = String(i.version || '?'); }, () => { T.ver = '?'; });
+  else T.ver = 'web';
+  document.addEventListener('visibilitychange', () => { if (document.hidden) trackFlush(true); });
+  addEventListener('pagehide', () => trackFlush(true));
+  track('open');
+}
+function track(e, k) {
+  const T = TRACK; if (T.off) return;
+  T.q.push({ e, mode: cfg.mode, game: cfg.game, k: k == null ? '' : String(k) });
+  if (T.q.length >= 25) trackFlush();
+  else if (!T.timer) T.timer = setTimeout(() => trackFlush(), 15000);
+}
+function trackFlush(leaving) {
+  const T = TRACK; clearTimeout(T.timer); T.timer = null;
+  if (T.off || !T.q.length) return;
+  if (!T.ver) { if (!leaving) T.timer = setTimeout(() => trackFlush(), 2000); return; } // 앱 버전을 아직 모름
+  const body = JSON.stringify({ did: T.did, plat: T.plat, ver: T.ver, ev: T.q.splice(0, 60) });
+  const url = apiBase() + '/api/events';
+  try {
+    if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }))) { if (T.q.length) trackFlush(leaving); return; }
+  } catch (e) {}
+  fetch(url, { method: 'POST', body, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {});
+  if (T.q.length) trackFlush(leaving);
+}
+/** 새 판 시작 (메뉴의 시작·다시 하기·온라인 새 판) */
+function gameBegin() { TRACK.gameT0 = Date.now(); track('game_start'); }
+/** 판이 끝남. 같은 판을 두 번 세지 않는다. */
+function gameEndTrack(key) {
+  const T = TRACK; if (key === T.endKey) return; T.endKey = key;
+  const min = T.gameT0 ? (Date.now() - T.gameT0) / 60000 : 0;
+  track('game_end', min < 3 ? 'lt3' : min < 5 ? '3-5' : min < 10 ? '5-10' : min < 20 ? '10-20' : '20+');
+  T.sessionGames++; track('session_game', Math.min(10, T.sessionGames));
+  if (itemsAllowed()) {
+    const mine = net ? [players[net.seat]] : players;
+    for (const p of mine) if (p) track('item_game', p.itemUsed || 0);
+  }
+}
+
 function apiBase() {
   try {
     const q = new URLSearchParams(location.search).get('api');
@@ -1834,6 +1883,7 @@ function onState(s) {
     netStatus(); return;
   }
   if (s.round !== n.round) {
+    if (s.phase === 'playing' && s.seq === 0) gameBegin();
     // 새 판
     n.round = s.round; n.applied = -1; n.myShot = 0; n.replaying = 0; n.waitingState = null;
     cfg.game = s.game; cfg.target = s.target; setGeometry();
@@ -1981,7 +2031,7 @@ function onlineOver() {
   $('again').disabled = !!mine;
   $('again').textContent = mine ? '상대를 기다리는 중…' : theirs ? '다시 하기 (상대가 원해요)' : '다시 하기';
   $('overMenu').textContent = '방 나가기';
-  $('over').hidden = false; syncUI(); appGameOverAd(`${net.code}-${net.round}`);
+  $('over').hidden = false; syncUI(); gameEndTrack(`${net.code}-${net.round}`); appGameOverAd(`${net.code}-${net.round}`);
 }
 
 function bootOnline() {
@@ -2030,7 +2080,7 @@ async function askTracking() {
 function loadInterstitial() {
   if (!adState.ready || adState.loaded || !NATIVE.ads.interstitial) return;
   NATIVE.AdMob.prepareInterstitial({ adId: NATIVE.ads.interstitial, isTesting: NATIVE.ads.testing })
-    .then(() => { adState.loaded = true; }, () => { setTimeout(loadInterstitial, 60000); });
+    .then(() => { adState.loaded = true; track('inter_load', 'ok'); }, () => { track('inter_load', 'fail'); setTimeout(loadInterstitial, 60000); });
 }
 async function startAppAds() {
   const { AdMob } = NATIVE;
@@ -2039,7 +2089,8 @@ async function startAppAds() {
     if (info.isConsentFormAvailable && info.status === 'REQUIRED') await AdMob.showConsentForm();
   } catch (e) {}
   await askTracking();
-  try { await AdMob.initialize({ initializeForTesting: NATIVE.ads.testing }); } catch (e) { return; }
+  try { await AdMob.initialize({ initializeForTesting: NATIVE.ads.testing }); } catch (e) { track('ad_init', 'fail'); return; }
+  track('ad_init', 'ok');
   adState.ready = true; loadInterstitial(); loadReward();
 }
 /** 경기가 끝나 결과 창이 뜰 때. 같은 경기에서 두 번 띄우지 않는다. */
@@ -2047,12 +2098,15 @@ function appGameOverAd(key) {
   if (!NATIVE || key === adState.lastKey) return;
   adState.lastKey = key;
   const memo = adMemo(); memo.games = (memo.games || 0) + 1;
-  const due = memo.games >= AD_EVERY_GAMES && Date.now() - (memo.lastAt || 0) >= AD_GAP_MS;
+  const few = memo.games < AD_EVERY_GAMES, gap = Date.now() - (memo.lastAt || 0) < AD_GAP_MS;
+  const due = !few && !gap;
+  // 왜 띄웠는지·못 띄웠는지 남긴다
+  track('inter_check', few ? 'few_games' : gap ? 'gap' : !adState.ready ? 'not_ready' : !adState.loaded ? 'not_loaded' : 'shown');
   if (!due || !adState.ready || !adState.loaded) { store(AD_KEY, memo); return; }
   memo.games = 0; memo.lastAt = Date.now(); store(AD_KEY, memo);
   adState.loaded = false;
   setTimeout(() => {
-    NATIVE.AdMob.showInterstitial().catch(() => {}).finally(() => setTimeout(loadInterstitial, 1000));
+    NATIVE.AdMob.showInterstitial().catch(() => track('inter_fail')).finally(() => setTimeout(loadInterstitial, 1000));
   }, 1200); // 결과를 잠깐 본 뒤
 }
 
@@ -2089,6 +2143,7 @@ function paintItems() {
   const i = net ? net.seat : cur, left = itemLeft(i), p = players[i];
   const canAd = !left && !p.itemBonus && !!NATIVE.ads.rewarded;
   const mine = canAct() && (!net || cur === net.seat);
+  if (canAd && mine) { const ok = `${TRACK.gameT0}-${i}`; if (!TRACK.offered.has(ok)) { TRACK.offered.add(ok); track('reward_offer'); } }
   for (const [id, big] of [['plusBtn', true], ['mPlus', false]]) {
     const b = $(id);
     b.classList.toggle('ad', canAd);
@@ -2116,21 +2171,23 @@ $('mPlus').addEventListener('click', onPlus);
 function loadReward() {
   if (!adState.ready || adState.rewardLoaded || !NATIVE.ads.rewarded) return;
   NATIVE.AdMob.prepareRewardVideoAd({ adId: NATIVE.ads.rewarded, isTesting: isTestAd(NATIVE.ads.rewarded) })
-    .then(() => { adState.rewardLoaded = true; }, () => { setTimeout(loadReward, 60000); });
+    .then(() => { adState.rewardLoaded = true; track('reward_load', 'ok'); }, () => { track('reward_load', 'fail'); setTimeout(loadReward, 60000); });
 }
 /** 보상형 광고를 끝까지 보면 안내선+ 1번 (자리마다 한 판에 한 번) */
 function watchItemAd() {
   if (adState.rewardBusy) return;
-  if (!adState.ready || !adState.rewardLoaded) { toast('광고를 불러오는 중이에요', '잠시 뒤 다시 눌러 주세요', 'bad'); loadReward(); return; }
+  track('reward_click');
+  if (!adState.ready || !adState.rewardLoaded) { track('reward_notready'); toast('광고를 불러오는 중이에요', '잠시 뒤 다시 눌러 주세요', 'bad'); loadReward(); return; }
   const { AdMob, RewardAdPluginEvents: E } = NATIVE;
   const who = cur, round = net ? net.round : 0;
-  let rewarded = false; const handles = [];
+  let rewarded = false, failed = false; const handles = [];
   adState.rewardBusy = true; adState.rewardLoaded = false;
   const finish = () => {
     if (!adState.rewardBusy) return;
     adState.rewardBusy = false;
     handles.forEach(h => h.then(x => x.remove()).catch(() => {}));
     setTimeout(loadReward, 1000);
+    track(rewarded ? 'reward_done' : 'reward_skip', rewarded ? '' : failed ? 'fail' : 'close');
     if (!rewarded) return;
     if (net && (net.round !== round || !net.state || net.state.phase !== 'playing')) return;
     players[who].itemBonus = true;
@@ -2141,8 +2198,8 @@ function watchItemAd() {
   };
   handles.push(AdMob.addListener(E.Rewarded, () => { rewarded = true; }));
   handles.push(AdMob.addListener(E.Dismissed, finish));
-  handles.push(AdMob.addListener(E.FailedToShow, finish));
-  AdMob.showRewardVideoAd().then(() => { rewarded = true; }, () => finish());
+  handles.push(AdMob.addListener(E.FailedToShow, () => { failed = true; finish(); }));
+  AdMob.showRewardVideoAd().then(() => { rewarded = true; }, () => { failed = true; finish(); });
 }
 
 /** 초대 링크(https://danggu.ohsangplay.com/?room=코드, danggu://join?room=코드)로 앱이 열렸을 때 */
@@ -2182,6 +2239,7 @@ function bootApp() {
   NATIVE.App.addListener('appUrlOpen', ev => openInvite(ev.url));
   NATIVE.App.getLaunchUrl().then(r => { if (r && r.url) openInvite(r.url); }).catch(() => {});
   NATIVE.App.addListener('backButton', onBack);
+  NATIVE.App.addListener('pause', () => trackFlush(true));
   for (const [id, page] of [['privacyLink', 'privacy.html'], ['termsLink', 'terms.html']]) $(id).addEventListener('click', e => { e.preventDefault(); NATIVE.Browser.open({ url: (CONFIG.SITE || '') + page }).catch(() => {}); });
   // 공유 창의 '복사'는 글자만 복사하는 앱이 있어서 링크를 글 안에 넣는다. 복사 버튼은 링크만 복사한다.
   $('shareLink').hidden = false;
@@ -2219,6 +2277,7 @@ addEventListener('resize', () => { applyLayout(); });
 applyLayout(); syncUI(); requestAnimationFrame(loop);
 bootOnline();
 bootApp();
+trackInit();
 </script>
 
 </body>

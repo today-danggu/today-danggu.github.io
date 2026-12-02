@@ -14,9 +14,18 @@ workers_dev = true
 name = "ROOMS"
 class_name = "DangguRoom"
 
+# 사용 기록(익명 날짜별 횟수): 하나만 쓴다
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "DangguStats"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["DangguRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["DangguStats"]
 
 [vars]
 # 서버를 쓸 수 있는 웹 주소. https://localhost(안드로이드 앱), capacitor://localhost(iOS 앱)

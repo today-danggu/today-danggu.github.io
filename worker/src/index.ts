@@ -1,13 +1,18 @@
 import { DangguRoom } from './room';
+import { DangguStats } from './stats';
+import { parseBatch } from './events';
 import { isGameKind, isRoomCode, isTarget, randomRoomCode } from './match';
 import { HttpError, json, readJson } from './http';
 import { withoutPrefix } from './routing';
 
-export { DangguRoom };
+export { DangguRoom, DangguStats };
 
 export interface Env {
   ROOMS: DurableObjectNamespace<DangguRoom>;
+  STATS: DurableObjectNamespace<DangguStats>;
   ALLOWED_ORIGINS?: string;
+  /** 기록 확인 페이지 비밀번호 (wrangler secret) */
+  STATS_KEY?: string;
 }
 
 export function isAllowedOrigin(origin: string, env: Env): boolean {
@@ -28,7 +33,7 @@ function corsHeaders(request: Request, env: Env): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -61,6 +66,35 @@ function connectRoom(request: Request, env: Env, code: string, url: URL): Promis
   return stub.fetch(`https://room/ws${url.search}`, request);
 }
 
+const statsStub = (env: Env) => env.STATS.get(env.STATS.idFromName('all'));
+
+/** 사용 기록 받기. sendBeacon(text/plain)으로 오기도 해서 본문을 글자로 읽는다. */
+async function ingestEvents(request: Request, env: Env): Promise<Response> {
+  const origin = request.headers.get('Origin');
+  if (origin && !isAllowedOrigin(origin, env)) throw new HttpError(403, '허용되지 않은 주소예요');
+  const text = await request.text();
+  if (text.length > 16_000) throw new HttpError(413, '너무 커요');
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new HttpError(400, '요청 형식이 올바르지 않아요');
+  }
+  const batch = parseBatch(body);
+  if (!batch) throw new HttpError(400, '요청 형식이 올바르지 않아요');
+  if (batch.events.length) await statsStub(env).ingest(batch, Date.now());
+  return new Response(null, { status: 204 });
+}
+
+/** 기록 보기 (비밀번호 필요) */
+async function readStats(request: Request, env: Env, url: URL): Promise<Response> {
+  if (!env.STATS_KEY) throw new HttpError(503, '서버에 STATS_KEY가 아직 없어요');
+  const auth = request.headers.get('Authorization') ?? '';
+  if (auth !== `Bearer ${env.STATS_KEY}`) throw new HttpError(401, '비밀번호가 맞지 않아요');
+  const days = Math.min(90, Math.max(1, Number(url.searchParams.get('days')) || 14));
+  return json(await statsStub(env).read(days, Date.now()));
+}
+
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const key = `${request.method} ${url.pathname.replace(/\/+$/, '')}`;
@@ -69,6 +103,10 @@ async function route(request: Request, env: Env): Promise<Response> {
       return json({ ok: true });
     case 'POST /api/rooms':
       return createRoom(request, env);
+    case 'POST /api/events':
+      return ingestEvents(request, env);
+    case 'GET /api/stats':
+      return readStats(request, env, url);
     default: {
       const ws = /^GET \/api\/rooms\/([A-Za-z0-9]+)\/ws$/.exec(key);
       if (ws) return connectRoom(request, env, ws[1].toUpperCase(), url);
