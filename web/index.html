@@ -178,6 +178,7 @@ body.m .mside{display:flex;flex-direction:column;gap:6px;min-height:0;align-item
 .mval{font-family:var(--f-mono);font-size:11px;color:var(--fg);text-align:center;font-variant-numeric:tabular-nums;line-height:1.3;min-height:1.3em}
 .pstrip{flex:1;width:46px;min-height:80px;position:relative;border-radius:12px;background:var(--panel);border:1px solid var(--line);overflow:hidden;touch-action:none;cursor:grab}
 .pfill{position:absolute;left:0;right:0;top:0;height:0;background:linear-gradient(180deg,#7a6a3e,var(--brass) 60%,#e8763f);opacity:.85}
+.pcue.cane{background:linear-gradient(180deg,#4b7fc4 0 6px,#efe8d6 6px 16px,transparent 16px),repeating-linear-gradient(160deg,#f7f3ec 0 7px,#d3242f 7px 13px) 0 16px/100% calc(100% - 16px) no-repeat}
 .pcue{position:absolute;left:50%;width:10px;margin-left:-5px;top:8px;height:58%;border-radius:5px;background:linear-gradient(180deg,#4b7fc4 0 6px,#efe8d6 6px 16px,#d9b47e 16px 72%,#2a1a12 72%)}
 .mhint{font-size:10px;color:var(--muted);margin-top:-4px}
 .mtip{border:0;background:none;padding:0;width:62px;height:62px;border-radius:50%;cursor:pointer;flex:none}
@@ -401,6 +402,13 @@ body.m .loupe{--lz:128px}
         <button type="button" data-v="phone">휴대폰<small>가로 화면</small></button>
       </div>
     </div>
+    <div class="ctl" id="winterRow" hidden>
+      <span class="lbl">겨울 장식</span>
+      <div class="seg" id="segWinter">
+        <button type="button" data-v="on">켜기<small>눈꽃·사탕 큐</small></button>
+        <button type="button" data-v="off">끄기</button>
+      </div>
+    </div>
     <div class="rules" id="rules"></div>
     <button class="shoot" id="start" type="button">시작</button>
     <div class="menu-foot"><a href="terms.html" target="_blank" rel="noopener" id="termsLink">이용약관</a> · <a href="privacy.html" target="_blank" rel="noopener" id="privacyLink">개인정보처리방침</a></div>
@@ -622,7 +630,7 @@ function gameLabel(g) { return g === '4' ? '4구' : g === '3' ? '3구 (쓰리쿠
 /* 포켓볼 진행 상태: 각 자리의 공 무리, 프리볼(흰 공 놓기), 브레이크 했는지, 놓는 곳 제한(브레이크 전) */
 let pool = { groups: [null, null], bih: true, broke: false, kitchen: true };
 const KITCHEN_X = 250;
-let cfg = { mode: 'solo', game: '4', target: 10, layout: 'auto' };
+let cfg = { mode: 'solo', game: '4', target: 10, layout: 'auto', winter: 'on' };
 let isM = false;
 const CONFIG = window.DANGGU_CONFIG || {};
 const ADS_ON = !!CONFIG.ADSENSE_CLIENT; // 애드센스 설정 전에는 광고 자리를 숨김
@@ -817,10 +825,12 @@ function release() {
 function logEvents(ev) {
   for (const e of ev) {
     if (e.t === 'c' && e.id === shotLog.cue) shotLog.cush++;
-    if (e.t === 'p') shotLog.potted.push(e.id);
+    if (e.t === 'p') { shotLog.potted.push(e.id); const b = ball(e.id); (shotLog.pottedAt = shotLog.pottedAt || []).push({ id: e.id, x: b.x, y: b.y }); }
     if (e.t === 'b' && (e.a === shotLog.cue || e.b === shotLog.cue)) {
       const other = e.a === shotLog.cue ? e.b : e.a;
-      if (!shotLog.hits.some(h => h.id === other)) shotLog.hits.push({ id: other, cush: shotLog.cush });
+      // 맞은 자리(두 공 사이)도 적어 둔다: 득점 이펙트 위치
+      const ca = ball(shotLog.cue), ob = ball(other);
+      if (!shotLog.hits.some(h => h.id === other)) shotLog.hits.push({ id: other, cush: shotLog.cush, x: (ca.x + ob.x) / 2, y: (ca.y + ob.y) / 2 });
     }
   }
 }
@@ -880,7 +890,8 @@ function evaluatePool() {
   }
   if (scratch) { const c = ball('C'); c.in = false; [c.x, c.y] = freeSpot(KITCHEN_X, H / 2); }
   pool.bih = !!foul; pool.kitchen = false;
-  if (keep) { p.run += mine.length || objs.length; p.high = Math.max(p.high, p.run); } else p.run = 0;
+  if (keep) { p.run += mine.length || objs.length; p.high = Math.max(p.high, p.run); celebrate(L, p.run); } else p.run = 0;
+  if (eightIn && winner !== null && !lost) celebrate(L, 9);
   poolScores();
   if (winner === null && !lost && !keep && !solo) cur = 1 - cur;
   const over = winner !== null || lost;
@@ -920,7 +931,7 @@ function evaluate() {
       else { msg = '실패'; sub = `두 번째 공 전 쿠션 ${c2}번 (3번 필요)`; tone = 'bad'; }
     } else { msg = '실패'; sub = L.hits.length ? `${hitNames[0]}만 맞혔어요` : '아무 공도 맞히지 못했어요'; tone = 'bad'; }
   }
-  if (scored) { p.score++; p.run++; p.high = Math.max(p.high, p.run); } else p.run = 0;
+  if (scored) { p.score++; p.run++; p.high = Math.max(p.high, p.run); celebrate(L, p.run); } else p.run = 0;
 
   if (net) sendResult(msg, sub, tone);
   if (p.score >= cfg.target) { renderScore(); return gameOver(); }
@@ -1104,12 +1115,45 @@ function drawStick() {
     ctx.moveTo(ax + pxv * w1, ay + pyv * w1); ctx.lineTo(bx + pxv * w2, by + pyv * w2);
     ctx.lineTo(bx - pxv * w2, by - pyv * w2); ctx.lineTo(ax - pxv * w1, ay - pyv * w1); ctx.closePath(); ctx.fill();
   };
+  if (WINTER.cane) return drawCane(tipX, tipY, dx, dy, len);
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 6;
   seg(0, 3, 3.2, 3.2, '#4b7fc4');
   seg(3, 14, 3.3, 3.4, '#efe8d6');
   seg(14, 330, 3.4, 5.2, '#d9b47e');
   seg(330, 336, 5.2, 5.3, '#c9a24a');
   seg(336, len, 5.3, 7, '#2a1a12');
+  ctx.restore();
+}
+
+/** 사탕 지팡이 큐: 큐 끝(팁)은 그대로 두고 몸통을 빨강·흰 사선 줄무늬로, 손잡이 끝은 갈고리로 */
+function drawCane(tipX, tipY, dx, dy, len) {
+  const wAt = x => 3.4 + Math.max(0, x - 14) / (len - 14) * 3.6; // 원래 큐처럼 손잡이 쪽이 굵어진다
+  const hookR = 26, hw = wAt(len);
+  ctx.save(); ctx.translate(tipX, tipY); ctx.rotate(Math.atan2(-dy, -dx)); // +x가 손잡이 쪽
+  const shaft = () => { ctx.beginPath(); ctx.moveTo(14, -wAt(14)); ctx.lineTo(len, -hw); ctx.lineTo(len, hw); ctx.lineTo(14, wAt(14)); ctx.closePath(); };
+  const hook = () => {
+    ctx.beginPath(); ctx.arc(len, -hookR, hookR + hw, Math.PI / 2, -Math.PI / 2, true); ctx.lineTo(len - 22, -hookR * 2 - hw); ctx.lineTo(len - 22, -hookR * 2 + hw);
+    ctx.lineTo(len, -hookR * 2 + hw); ctx.arc(len, -hookR, hookR - hw, -Math.PI / 2, Math.PI / 2, false); ctx.closePath();
+  };
+  // 그림자
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+  ctx.fillStyle = '#f7f3ec'; shaft(); ctx.fill(); hook(); ctx.fill(); ctx.restore();
+  const stripes = (from, to) => {
+    ctx.fillStyle = '#d3242f';
+    for (let k = from; k < to; k += 26) { ctx.beginPath(); ctx.moveTo(k - 40, -60); ctx.lineTo(k - 30, -60); ctx.lineTo(k + 10, 60); ctx.lineTo(k, 60); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = 'rgba(46,140,80,.85)'; // 가는 초록 줄
+    for (let k = from + 13; k < to; k += 52) { ctx.beginPath(); ctx.moveTo(k - 40, -60); ctx.lineTo(k - 38, -60); ctx.lineTo(k + 2, 60); ctx.lineTo(k, 60); ctx.closePath(); ctx.fill(); }
+  };
+  for (const [shape, a, b] of [[shaft, 0, len + 60], [hook, len - 80, len + 80]]) {
+    ctx.save(); shape(); ctx.clip(); stripes(a, b);
+    // 둥근 광택
+    const g = ctx.createLinearGradient(0, -8, 0, 8); g.addColorStop(0, 'rgba(255,255,255,.0)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(.6, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.18)');
+    if (shape === shaft) { ctx.fillStyle = g; ctx.fillRect(0, -10, len + 10, 20); }
+    ctx.restore();
+  }
+  // 팁과 페룰은 원래 큐 그대로 (조준 감각 유지)
+  ctx.fillStyle = '#4b7fc4'; ctx.fillRect(0, -3.2, 3, 6.4);
+  ctx.fillStyle = '#efe8d6'; ctx.beginPath(); ctx.moveTo(3, -3.3); ctx.lineTo(14, -3.4); ctx.lineTo(14, 3.4); ctx.lineTo(3, 3.3); ctx.closePath(); ctx.fill();
   ctx.restore();
 }
 
@@ -1128,6 +1172,113 @@ function draw() {
   }
   for (const b of balls) drawBall(b);
   if (phase === 'aim' || phase === 'stroke') drawStick();
+  drawFx();
+}
+
+/* ---------- 겨울 이펙트 ----------
+ * 득점하면 공이 맞은 자리에서 눈꽃이 터진다. 3쿠션 득점·연속 3점 이상·8번 성공은 눈이 한 번 더 쏟아진다.
+ * 사탕 지팡이 큐: 빨강·흰 줄무늬에 손잡이 쪽이 갈고리로 휜 큐.
+ */
+const WINTER = { fx: false, cane: false };
+/** 12월~2월에만 겨울 장식을 쓴다. 메뉴에서 끌 수 있다 (이 기기에 기억). */
+function winterSeason() { const m = new Date().getMonth() + 1; return m === 12 || m <= 2; }
+function applyWinter() {
+  const on = winterSeason() && cfg.winter !== 'off';
+  WINTER.fx = WINTER.cane = on;
+  $('pCue').classList.toggle('cane', on);
+}
+function setupWinter() {
+  const saved = load('danggu.winter');
+  if (saved === 'on' || saved === 'off') cfg.winter = saved;
+  $('winterRow').hidden = !winterSeason();
+  segBind('segWinter', 'winter', v => v);
+  $('segWinter').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { store('danggu.winter', cfg.winter); applyWinter(); }));
+  applyWinter();
+}
+let fxList = [];
+const ease = t => 1 - Math.pow(1 - t, 3);
+function celebrate(L, run) {
+  if (!WINTER.fx || !L) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const big = cfg.game === '3' || run >= 3;
+  if (POOL) {
+    const at = (L.pottedAt || []).filter(q => ball(q.id).kind !== 'white');
+    at.forEach((q, i) => setTimeout(() => snowBurst(q.x, q.y, run >= 9, i === at.length - 1 ? '+' + at.length : ''), i * 120));
+    if (run >= 9) snowShower();
+    return;
+  }
+  const h = cfg.game === '3' ? L.hits[1] : L.hits[L.hits.length - 1];
+  if (!h || h.x == null) return;
+  snowBurst(h.x, h.y, big, '+1');
+  if (big) snowShower(run);
+}
+function snowBurst(x, y, big, text) {
+  const n = big ? 16 : 11, parts = [];
+  for (let i = 0; i < n; i++) parts.push({ a: i / n * 6.283 + Math.random() * .35, d: (big ? 120 : 90) * (.6 + Math.random() * .55), r: (big ? 11 : 9) * (.7 + Math.random() * .6), rot: Math.random() * 6, vr: (Math.random() - .5) * 3 });
+  fxList.push({ k: 'burst', x, y, t0: performance.now(), dur: big ? 1300 : 1050, parts, big });
+  if (text) fxList.push({ k: 'text', x, y: y - R * 1.6, t0: performance.now(), dur: 1100, text, big });
+}
+function snowShower(run) {
+  const flakes = [];
+  for (let i = 0; i < 70; i++) flakes.push({ x: Math.random() * W, y: -Math.random() * H * .9, v: 220 + Math.random() * 160, r: 2.5 + Math.random() * 4, sway: Math.random() * 6, flake: Math.random() < .35 });
+  fxList.push({ k: 'shower', t0: performance.now(), dur: 2300, flakes, label: run >= 3 && run < 9 ? `${run}연속!` : '' });
+}
+function flakeShape(x, y, r, rot) {
+  // 여섯 갈래 눈결정
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.beginPath();
+  for (let k = 0; k < 6; k++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.moveTo(0, 0); ctx.lineTo(r, 0);
+    ctx.moveTo(r * .55, 0); ctx.lineTo(r * .8, r * .22); ctx.moveTo(r * .55, 0); ctx.lineTo(r * .8, -r * .22);
+  }
+  ctx.stroke(); ctx.restore();
+}
+function drawFx() {
+  if (!fxList.length) return;
+  const now = performance.now();
+  fxList = fxList.filter(f => now - f.t0 < f.dur);
+  ctx.save(); ctx.lineCap = 'round';
+  for (const f of fxList) {
+    const t = Math.max(0, (now - f.t0) / f.dur), e = ease(t);
+    if (f.k === 'burst') {
+      // 퍼지는 빛 고리
+      ctx.globalAlpha = (1 - t) * .55; ctx.strokeStyle = '#e8f3ff'; ctx.lineWidth = px(2.2);
+      ctx.beginPath(); ctx.arc(f.x, f.y, R * (1 + e * (f.big ? 4.2 : 3)), 0, 7); ctx.stroke();
+      ctx.globalAlpha = (1 - t) * .35; ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(f.x, f.y, R * (1.2 + e * 1.2), 0, 7); ctx.fill();
+      // 눈꽃
+      ctx.strokeStyle = '#ffffff'; ctx.shadowColor = 'rgba(160,210,255,.9)'; ctx.shadowBlur = 6;
+      for (const q of f.parts) {
+        ctx.globalAlpha = 1 - t * t; ctx.lineWidth = Math.max(px(1.3), q.r * .16);
+        flakeShape(f.x + Math.cos(q.a) * q.d * e, f.y + Math.sin(q.a) * q.d * e + t * t * 18, q.r * (1 - t * .35), q.rot + q.vr * t);
+      }
+      ctx.shadowBlur = 0;
+    } else if (f.k === 'text') {
+      ctx.globalAlpha = t < .15 ? t / .15 : 1 - Math.max(0, (t - .55) / .45);
+      ctx.font = `700 ${f.big ? 34 : 28}px "Black Han Sans", "IBM Plex Sans KR", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const y = f.y - e * 34;
+      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(10,25,40,.75)'; ctx.strokeText(f.text, f.x, y);
+      ctx.fillStyle = '#ffe7a6'; ctx.fillText(f.text, f.x, y);
+    } else if (f.k === 'shower') {
+      const fade = t < .1 ? t / .1 : t > .75 ? (1 - t) / .25 : 1, sec = (now - f.t0) / 1000;
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = px(1.2);
+      for (const q of f.flakes) {
+        const y = q.y + q.v * sec; if (y < -10 || y > H + 10) continue;
+        const x = q.x + Math.sin(sec * 2 + q.sway) * 10;
+        ctx.globalAlpha = fade * .85;
+        if (q.flake) flakeShape(x, y, q.r * 1.6, sec + q.sway); else { ctx.beginPath(); ctx.arc(x, y, q.r * .6, 0, 7); ctx.fill(); }
+      }
+      if (f.label) {
+        ctx.globalAlpha = fade * (t < .6 ? 1 : 1 - (t - .6) / .4);
+        ctx.font = '700 56px "Black Han Sans", "IBM Plex Sans KR", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const sc = 1 + (1 - ease(Math.min(1, t * 4))) * .4;
+        ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sc, sc);
+        ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(10,25,40,.7)'; ctx.strokeText(f.label, 0, 0);
+        ctx.fillStyle = '#ffffff'; ctx.fillText(f.label, 0, 0); ctx.restore();
+      }
+    }
+  }
+  ctx.restore();
 }
 
 /* 조준 돋보기: 조준하는 동안 맞는 지점을 크게 */
@@ -1508,6 +1659,7 @@ function paintRules() {
     : `<b>3구 (쓰리쿠션)</b> — 내 공이 두 공을 모두 맞히되, <b>두 번째 공을 맞히기 전 쿠션 3번 이상</b>이면 1점. ${cfg.mode !== 'solo' ? '실패하면 차례가 넘어가요.' : ''}`;
 }
 segBind('segMode', 'mode', v => v); segBind('segGame', 'game', v => v); segBind('segTarget', 'target', Number); segBind('segLayout', 'layout', v => v); paintRules();
+setupWinter();
 $('start').addEventListener('click', () => {
   if (cfg.mode === 'online') return createOnline();
   leaveOnline(); $('menu').hidden = true; newGame(); applyLayout(); if (!tutSeen()) tutOpen();
@@ -1717,6 +1869,7 @@ function syncFromState(s, changed) {
   if (fresh && s.lastToast && s.lastToast.msg && n.myShot !== s.seq) {
     const t = s.lastToast;
     toast(t.msg, t.sub.replace(/ · .+ 차례$/, '') + (s.phase === 'playing' ? (s.cur === n.seat ? ' · 내 차례' : ` · ${players[s.cur].name} 차례`) : ''), t.tone);
+    if (t.tone === 'good' && shotLog) celebrate(shotLog, (players[s.cur] && players[s.cur].run) || 1);
   }
   n.applied = s.seq; n.waitingState = null;
   if (s.phase === 'finished') { phase = 'over'; renderScore(); onlineOver(); netStatus(); return; }
