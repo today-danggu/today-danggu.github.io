@@ -1,0 +1,9 @@
+{
+  "runtimeContractVersion": 1,
+  "title": "오늘도 당구",
+  "summary": "4구·3구·포켓볼을 즐기는 당구 게임. 혼자 기록에 도전하고, 한 기기에서 둘이 겨루거나, 온라인으로 친구와 함께 쳐요.",
+  "genre": "sports",
+  "players": 1,
+  "minPlayers": 1,
+  "matchmaking": "backfill"
+}

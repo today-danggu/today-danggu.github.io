@@ -228,6 +228,59 @@ body.m .ad-bottom,body.m .ad-side{display:none!important}
 .loupe{position:absolute;width:var(--lz,170px);height:var(--lz,170px);border-radius:50%;border:3px solid var(--brass);box-shadow:0 10px 28px rgba(0,0,0,.55);pointer-events:none;z-index:3;background:#1b5592}
 body.m .loupe{--lz:128px}
 @media (prefers-reduced-motion:reduce){.toast,.pcard{transition:none}}
+/* ---------- Pogl(pogl.com) 빌드에서만 (body.pogl) ---------- */
+body.pogl .menu-foot{display:none}
+body.pogl .plus.spent{opacity:.4}
+/* 휴대폰: 안내선+는 안내선 버튼 아래에 */
+body.pogl.m .mguides{flex-direction:column;align-items:center}
+body.pogl.m .mplus-btn{white-space:nowrap;justify-content:center}
+body.pogl #menu{word-break:keep-all}
+body.pogl .toast{width:max-content;max-width:calc(100% - 16px);word-break:keep-all}
+body.pogl .lobby-copy{margin-left:auto;align-self:center;min-height:44px}
+.pg-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:min(240px,90%);background:rgba(18,22,27,.9);border:1px solid var(--brass);border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.55;text-align:center;word-break:keep-all;pointer-events:none;z-index:2}
+/* 데스크톱 배치: 낮은 창에서도 시작 버튼이 보이게 설정 창을 조금 촘촘하게 */
+body.pogl:not(.m) #menu .sheet{gap:10px;padding:18px 22px}
+/* 휴대폰 가로: 설정 창을 세 칸으로 */
+body.pogl.m:not(.portrait) #menu{padding-block:6px}
+body.pogl.m:not(.portrait) #menu .sheet{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;padding:10px 16px}
+body.pogl.m:not(.portrait) #menu .ctl{gap:4px;align-content:start}
+body.pogl.m:not(.portrait) #menu #onlineBox{order:1;grid-column:1/-1;grid-template-columns:auto minmax(0,1fr) minmax(0,1.6fr);align-items:center;gap:6px 10px}
+body.pogl.m:not(.portrait) #menu #onlineBox>.linkbtn,body.pogl.m:not(.portrait) #menu #onlineBox>.form-err{grid-column:1/-1}
+body.pogl.m:not(.portrait) #menu #winterRow{order:2}
+body.pogl.m:not(.portrait) #menu .rules{order:2;grid-column:2/-1;align-self:end}
+body.pogl.m:not(.portrait) #menu .sheet:has(#winterRow[hidden]) .rules{grid-column:1/-1}
+body.pogl.m:not(.portrait) #menu #start{order:3}
+/* 휴대폰 세로: 당구대를 세우고, 힘 막대는 왼쪽, 당점·두께·미세 조준·안내선은 아래 */
+body.pogl.portrait #menu{align-items:safe center;padding:8px}
+body.pogl.portrait #menu .sheet{grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 14px}
+body.pogl.portrait #menu .sheet h2{font-size:24px;padding-right:40px}
+body.pogl.portrait #menu .ctl{gap:4px}
+body.pogl.portrait .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);gap:6px;padding-left:max(6px,env(safe-area-inset-left,0px));padding-right:max(6px,env(safe-area-inset-right,0px))}
+body.pogl.portrait .top{grid-column:1;grid-row:1;flex-wrap:wrap}
+body.pogl.portrait .top .btn{min-height:36px}
+body.pogl.portrait .score{grid-column:1;grid-row:2}
+body.pogl.portrait .pcard{flex:1;min-width:0}
+body.pogl.portrait .pcard>div:nth-child(2){min-width:0}
+body.pogl.portrait .pname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.pogl.portrait .game{grid-column:1;grid-row:3;grid-template-columns:46px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:6px}
+body.pogl.portrait #mLeft{grid-column:1;grid-row:1}
+body.pogl.portrait .stage{grid-column:2;grid-row:1}
+body.pogl.portrait #mRight{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:64px minmax(0,1fr) 54px 68px;grid-template-rows:auto auto;gap:2px 8px;align-items:center;justify-items:center}
+body.pogl.portrait #mTipBtn{grid-column:1;grid-row:1}
+body.pogl.portrait #mTipVal{grid-column:1;grid-row:2}
+body.pogl.portrait #mThick{grid-column:2;grid-row:1;max-width:150px}
+body.pogl.portrait #mThickVal{grid-column:2;grid-row:2}
+body.pogl.portrait .mhint{display:none}
+body.pogl.portrait #wheel{grid-column:3;grid-row:1/3;height:92px}
+body.pogl.portrait .mguides{grid-column:4;grid-row:1/3}
+body.pogl.portrait .mguides{gap:4px}
+body.pogl.portrait .mguide,body.pogl.portrait .mplus-btn{width:68px;min-height:44px;padding:4px 2px}
+body.pogl.portrait .loupe{--lz:112px}
+body.pogl.portrait .modal.pop{justify-items:center;align-items:end;padding:8px}
+body.pogl.portrait .modal.pop .sheet{gap:8px;padding:12px}
+body.pogl.portrait #tipPadBig{width:min(160px,26vh);height:min(160px,26vh)}
+body.pogl.portrait #thickBig{width:min(220px,100%);justify-self:center}
+body.pogl.portrait #thickPop .scale,body.pogl.portrait .pop-hint{display:none}
 </style>
 <script src="js/config.js"></script>
 </head>
@@ -258,6 +311,7 @@ body.m .loupe{--lz:128px}
       <div class="toast" id="toast"><b></b><span></span></div>
       <canvas class="loupe" id="loupe" hidden aria-hidden="true"></canvas>
       <button class="placebtn" id="placeBtn" type="button" hidden>여기에 놓기</button>
+      <div class="pg-hint" id="pgHint" data-pogl-ui="overlay" hidden></div>
     </div>
 
     <div class="rack">
@@ -313,7 +367,7 @@ body.m .loupe{--lz:128px}
       <div class="wheel" id="wheel" aria-label="미세 조준 휠"></div>
       <div class="mguides">
         <button class="mguide" id="mGuide" type="button" aria-pressed="true">안내선</button>
-        <button class="plus" id="mPlus" type="button" aria-pressed="false" hidden></button>
+        <button class="plus mplus-btn" id="mPlus" type="button" aria-pressed="false" hidden></button>
       </div>
     </div>
   </div>
@@ -427,8 +481,9 @@ body.m .loupe{--lz:128px}
   <div class="sheet">
     <div class="tut-step" id="lobbyStep">온라인 같이하기</div>
     <h2 id="lobbyTitle">상대를 <span>기다리는 중</span></h2>
-    <div class="codebox"><span class="lbl">방 코드</span><b id="lobbyCode">----</b><span class="meta" id="lobbyGame"></span></div>
-    <div class="ctl">
+    <div class="codebox"><span class="lbl">방 코드</span><b id="lobbyCode">----</b><span class="meta" id="lobbyGame"></span><button class="btn lobby-copy" id="copyCode" type="button" hidden>코드 복사</button></div>
+    <div class="form-err" id="copyErr" role="alert"></div>
+    <div class="ctl" id="inviteCtl">
       <span class="lbl">초대 링크</span>
       <div class="join-row"><input class="field" id="lobbyLink" readonly aria-label="초대 링크"><button class="btn" id="copyLink" type="button">복사</button><button class="btn" id="shareLink" type="button" hidden>공유</button></div>
     </div>
@@ -633,6 +688,9 @@ const KITCHEN_X = 250;
 let cfg = { mode: 'solo', game: '4', target: 10, layout: 'auto', winter: 'on' };
 let isM = false;
 const CONFIG = window.DANGGU_CONFIG || {};
+/** Pogl(pogl.com)에 올리는 빌드 (tool/make_pogl_build.py가 켠다). 기존 웹·앱에서는 늘 false. */
+const POGL = CONFIG.POGL === true;
+let isP = false; // Pogl 휴대폰 세로: 당구대를 90° 세워서 그린다
 const ADS_ON = !!CONFIG.ADSENSE_CLIENT; // 애드센스 설정 전에는 광고 자리를 숨김
 let balls = [], players = [], cur = 0, phase = 'menu';
 let aim = { ang: 0, power: 45, hx: 0, hy: 0, target: null, thick: 0, pulling: false };
@@ -678,7 +736,7 @@ function newGame() {
   cur = 0; phase = POOL ? 'place' : 'aim';
   $('metaLine').textContent = `${gameLabel(cfg.game)} · ${cfg.mode === 'solo' ? '혼자하기' : '같이하기'}${POOL ? '' : ` · 목표 ${cfg.target}점`}`;
   autoAim(); renderScore(); syncUI();
-  if (POOL) toast('브레이크', '흰 공을 왼쪽 선 안에 놓고 치세요', '');
+  if (POOL) toast('브레이크', `흰 공을 ${view.rot ? '아래쪽' : '왼쪽'} 선 안에 놓고 치세요`, '');
 }
 
 function objectIds() { return balls.filter(b => b.id !== players[cur].ball && !b.in).map(b => b.id); }
@@ -804,7 +862,7 @@ function speed() { return VMAX * aim.power / 100; }
 
 function shoot() {
   if (!canAct()) return;
-  hideLoupe(0);
+  hideLoupe(0); hidePoglHint();
   const plus = plusArmed && itemsAllowed() && itemLeft(cur) > 0;
   if (plus) { players[cur].itemUsed++; track('item_use', players[cur].itemUsed); }
   if (net) { const c = cueBall(); net.myShot = net.state.seq + 1; netSend({ type: 'shot', ang: aim.ang, power: aim.power, hx: aim.hx, hy: aim.hy, ...(plus ? { plus: true } : {}), ...(POOL ? { cx: c.x, cy: c.y } : {}) }); }
@@ -976,8 +1034,8 @@ const TW = W + 2 * RAIL, TH = H + 2 * RAIL;
 
 function fit() {
   const st = $('stage'); const cw = st.clientWidth;
-  const rot = false;
-  const aspect = TH / TW;
+  const rot = isP;
+  const aspect = rot ? TW / TH : TH / TW;
   let w = cw, h = w * aspect; const maxH = st.clientHeight;
   if (h > maxH) { h = maxH; w = h / aspect; }
   // 화면 배치가 아직 안 끝났으면(크기 0) 다음 프레임에 다시 맞춘다
@@ -997,11 +1055,11 @@ cv.addEventListener('contextrestored', () => fit());
 function worldTransform() {
   const s = view.s * view.dpr;
   if (!view.rot) ctx.setTransform(s, 0, 0, s, RAIL * s, RAIL * s);
-  else ctx.setTransform(0, s, -s, 0, (H + RAIL) * s, RAIL * s);
+  else ctx.setTransform(0, -s, s, 0, RAIL * s, (W + RAIL) * s); // 수구 쪽이 아래로 오게 왼쪽으로 90°
 }
 function toWorld(cx, cy) {
   const r = cv.getBoundingClientRect(); const sx = (cx - r.left) / view.s, sy = (cy - r.top) / view.s;
-  return view.rot ? { x: sy - RAIL, y: H + RAIL - sx } : { x: sx - RAIL, y: sy - RAIL };
+  return view.rot ? { x: W + RAIL - sy, y: sx - RAIL } : { x: sx - RAIL, y: sy - RAIL };
 }
 const px = n => n / pxScale; // 화면 px → 월드 단위 (그리는 중인 캔버스 기준)
 
@@ -1041,9 +1099,15 @@ function drawTable() {
   }
 }
 
+/** 당구대를 세웠을 때(view.rot) 그림자·광택·줄무늬·번호가 화면 기준으로 보이게 (x,y)를 중심으로 되돌린다 */
+function upright(x, y) { if (!view.rot) return; ctx.translate(x, y); ctx.rotate(Math.PI / 2); ctx.translate(-x, -y); }
 function drawBall(b) {
   if (b.in) return;
-  if (b.kind === 'pool') return drawPoolBall(b);
+  ctx.save(); upright(b.x, b.y);
+  if (b.kind === 'pool') drawPoolBall(b); else drawCaromBall(b);
+  ctx.restore();
+}
+function drawCaromBall(b) {
   ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(b.x + 3, b.y + 4, R, R * .9, 0, 0, 7); ctx.fill();
   const g = ctx.createRadialGradient(b.x - R * .35, b.y - R * .4, R * .1, b.x, b.y, R * 1.05);
   const base = COLORS[b.kind];
@@ -1216,11 +1280,11 @@ function snowBurst(x, y, big, text) {
   const n = big ? 16 : 11, parts = [];
   for (let i = 0; i < n; i++) parts.push({ a: i / n * 6.283 + Math.random() * .35, d: (big ? 120 : 90) * (.6 + Math.random() * .55), r: (big ? 11 : 9) * (.7 + Math.random() * .6), rot: Math.random() * 6, vr: (Math.random() - .5) * 3 });
   fxList.push({ k: 'burst', x, y, t0: performance.now(), dur: big ? 1300 : 1050, parts, big });
-  if (text) fxList.push({ k: 'text', x, y: y - R * 1.6, t0: performance.now(), dur: 1100, text, big });
+  if (text) fxList.push({ k: 'text', x, y, t0: performance.now(), dur: 1100, text, big });
 }
 function snowShower(run) {
   const flakes = [];
-  for (let i = 0; i < 70; i++) flakes.push({ x: Math.random() * W, y: -Math.random() * H * .9, v: 220 + Math.random() * 160, r: 2.5 + Math.random() * 4, sway: Math.random() * 6, flake: Math.random() < .35 });
+  for (let i = 0; i < 70; i++) flakes.push({ x: Math.random(), y: -Math.random() * .9, v: 220 + Math.random() * 160, r: 2.5 + Math.random() * 4, sway: Math.random() * 6, flake: Math.random() < .35 });
   fxList.push({ k: 'shower', t0: performance.now(), dur: 2300, flakes, label: run >= 3 && run < 9 ? `${run}연속!` : '' });
 }
 function flakeShape(x, y, r, rot) {
@@ -1250,21 +1314,25 @@ function drawFx() {
       ctx.strokeStyle = '#ffffff'; ctx.shadowColor = 'rgba(160,210,255,.9)'; ctx.shadowBlur = 6;
       for (const q of f.parts) {
         ctx.globalAlpha = 1 - t * t; ctx.lineWidth = Math.max(px(1.3), q.r * .16);
-        flakeShape(f.x + Math.cos(q.a) * q.d * e, f.y + Math.sin(q.a) * q.d * e + t * t * 18, q.r * (1 - t * .35), q.rot + q.vr * t);
+        const fall = t * t * 18; // 화면 아래쪽으로
+        flakeShape(f.x + Math.cos(q.a) * q.d * e - (view.rot ? fall : 0), f.y + Math.sin(q.a) * q.d * e + (view.rot ? 0 : fall), q.r * (1 - t * .35), q.rot + q.vr * t);
       }
       ctx.shadowBlur = 0;
     } else if (f.k === 'text') {
       ctx.globalAlpha = t < .15 ? t / .15 : 1 - Math.max(0, (t - .55) / .45);
       ctx.font = `700 ${f.big ? 34 : 28}px "Black Han Sans", "IBM Plex Sans KR", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const y = f.y - e * 34;
-      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(10,25,40,.75)'; ctx.strokeText(f.text, f.x, y);
-      ctx.fillStyle = '#ffe7a6'; ctx.fillText(f.text, f.x, y);
+      const lift = R * 1.6 + e * 34; // 화면 위쪽으로
+      ctx.save(); ctx.translate(f.x + (view.rot ? lift : 0), f.y - (view.rot ? 0 : lift)); if (view.rot) ctx.rotate(Math.PI / 2);
+      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(10,25,40,.75)'; ctx.strokeText(f.text, 0, 0);
+      ctx.fillStyle = '#ffe7a6'; ctx.fillText(f.text, 0, 0); ctx.restore();
     } else if (f.k === 'shower') {
       const fade = t < .1 ? t / .1 : t > .75 ? (1 - t) / .25 : 1, sec = (now - f.t0) / 1000;
       ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = px(1.2);
+      const across = view.rot ? H : W, down = view.rot ? W : H;
       for (const q of f.flakes) {
-        const y = q.y + q.v * sec; if (y < -10 || y > H + 10) continue;
-        const x = q.x + Math.sin(sec * 2 + q.sway) * 10;
+        const v = q.y * down + q.v * sec; if (v < -10 || v > down + 10) continue;
+        const u = q.x * across + Math.sin(sec * 2 + q.sway) * 10;
+        const x = view.rot ? W - v : u, y = view.rot ? u : v;
         ctx.globalAlpha = fade * .85;
         if (q.flake) flakeShape(x, y, q.r * 1.6, sec + q.sway); else { ctx.beginPath(); ctx.arc(x, y, q.r * .6, 0, 7); ctx.fill(); }
       }
@@ -1272,7 +1340,7 @@ function drawFx() {
         ctx.globalAlpha = fade * (t < .6 ? 1 : 1 - (t - .6) / .4);
         ctx.font = '700 56px "Black Han Sans", "IBM Plex Sans KR", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const sc = 1 + (1 - ease(Math.min(1, t * 4))) * .4;
-        ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sc, sc);
+        ctx.save(); ctx.translate(W / 2, H / 2); if (view.rot) ctx.rotate(Math.PI / 2); ctx.scale(sc, sc);
         ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(10,25,40,.7)'; ctx.strokeText(f.label, 0, 0);
         ctx.fillStyle = '#ffffff'; ctx.fillText(f.label, 0, 0); ctx.restore();
       }
@@ -1299,13 +1367,17 @@ function drawLoupe() {
   if (lp.width !== Math.round(size * d)) { lp.width = lp.height = Math.round(size * d); }
   // 맞는 지점의 대각선 반대쪽 모서리에 둔다
   const st = $('stage').getBoundingClientRect(), cr = cv.getBoundingClientRect();
-  const left = f.x > W / 2 ? cr.left - st.left + 12 : cr.right - st.left - size - 12;
-  const top = f.y > H / 2 ? cr.top - st.top + 12 : cr.bottom - st.top - size - 12;
+  const onRight = view.rot ? f.y > H / 2 : f.x > W / 2;
+  // 세로에서 두께 팝업(아래쪽)이 열려 있으면 돋보기는 위에
+  const onBottom = view.rot ? f.x < W / 2 || !$('thickPop').hidden : f.y > H / 2;
+  const left = onRight ? cr.left - st.left + 12 : cr.right - st.left - size - 12;
+  const top = onBottom ? cr.top - st.top + 12 : cr.bottom - st.top - size - 12;
   lp.style.left = left + 'px'; lp.style.top = top + 'px';
   ctx = lp.getContext('2d'); pxScale = LOUPE_ZOOM;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, lp.width, lp.height);
   const s = LOUPE_ZOOM * d;
-  ctx.setTransform(s, 0, 0, s, lp.width / 2 - f.x * s, lp.height / 2 - f.y * s);
+  if (!view.rot) ctx.setTransform(s, 0, 0, s, lp.width / 2 - f.x * s, lp.height / 2 - f.y * s);
+  else ctx.setTransform(0, -s, s, 0, lp.width / 2 - f.y * s, lp.height / 2 + f.x * s);
   drawTable();
   if (guideOn) drawGuide();
   for (const b of balls) drawBall(b);
@@ -1535,6 +1607,8 @@ document.querySelectorAll('.fine [data-rot]').forEach(b => b.addEventListener('c
 $('guideOn').addEventListener('change', e => { guideOn = e.target.checked; });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('menu').hidden) { closeMenu(); return; }
+  // Pogl: 시작 버튼에 초점이 없어도 Enter로 시작
+  if (POGL && e.key === 'Enter' && !$('menu').hidden && document.activeElement === document.body) { $('start').click(); e.preventDefault(); return; }
   if (!$('menu').hidden || !$('over').hidden || !$('tut').hidden || !$('spinPop').hidden || !$('thickPop').hidden || !$('lobby').hidden) return;
   if (e.key === 'ArrowLeft') { rotate(e.shiftKey ? -1 : -0.1); e.preventDefault(); }
   else if (e.key === 'ArrowRight') { rotate(e.shiftKey ? 1 : 0.1); e.preventDefault(); }
@@ -1604,7 +1678,9 @@ let tutIdx = 0;
 function tutPaint() {
   const L = isM ? TUT_M : TUT; const s = L[tutIdx];
   $('tutStep').textContent = `${tutIdx + 1} / ${TUT.length}`;
-  $('tutTitle').textContent = s.t; $('tutFig').innerHTML = s.fig; $('tutBody').innerHTML = s.b;
+  $('tutTitle').textContent = s.t; $('tutFig').innerHTML = s.fig;
+  // 세로 배치에서는 당점·두께·휠이 당구대 아래에 있다
+  $('tutBody').innerHTML = !view.rot ? s.b : s.b.replace('오른쪽 아래 <b>휠</b>', '아래쪽 <b>휠</b>').replace('오른쪽 위 <b>작은 공</b>', '아래쪽 <b>작은 공</b>').replace('오른쪽 가운데 그림', '아래쪽 가운데 그림');
   $('tutDots').innerHTML = TUT.map((_, i) => `<i class="${i === tutIdx ? 'on' : ''}"></i>`).join('');
   $('tutPrev').hidden = tutIdx === 0;
   $('tutNext').textContent = tutIdx === TUT.length - 1 ? '시작하기' : '다음';
@@ -1616,6 +1692,16 @@ $('tutNext').addEventListener('click', () => { if (tutIdx < TUT.length - 1) { tu
 $('tutPrev').addEventListener('click', () => { if (tutIdx > 0) { tutIdx--; tutPaint(); } });
 $('tutSkip').addEventListener('click', tutClose);
 $('btnHelp').addEventListener('click', tutOpen);
+/* Pogl: 조작법 창 대신 당구대를 크게 가리지 않는 짧은 안내를 처음 한 번 */
+let hintTimer = null;
+function showPoglHint() {
+  try { if (localStorage.getItem('danggu.poglHint') === '1') return; localStorage.setItem('danggu.poglHint', '1'); } catch (e) {}
+  $('pgHint').innerHTML = isM ? '당구대를 끌어 <b>조준</b><br>왼쪽 힘 막대를 내렸다 놓으면 <b>샷</b>' : '당구대를 끌어 <b>조준</b><br>큐대를 뒤로 끌었다 놓으면 <b>샷</b>';
+  $('pgHint').hidden = false; clearTimeout(hintTimer); hintTimer = setTimeout(hidePoglHint, 8000);
+}
+function hidePoglHint() { clearTimeout(hintTimer); $('pgHint').hidden = true; }
+/** 게임에 들어갈 때 처음 한 번 조작을 알려 준다 */
+function firstGuide() { if (POGL) showPoglHint(); else if (!tutSeen()) tutOpen(); }
 
 /* 길게 누를 때 뜨는 메뉴·끌기 막기 */
 document.addEventListener('contextmenu', e => { if (!e.target.closest('.field, #lobbyLink')) e.preventDefault(); });
@@ -1635,7 +1721,9 @@ function applyLayout() {
   document.body.classList.toggle('ads-side', ADS_ON && !isM && innerWidth >= 1300);
   document.body.classList.toggle('ads-bottom', ADS_ON && !isM && innerWidth < 1300);
   const portrait = isM && innerHeight > innerWidth;
-  $('rotateNote').hidden = !portrait;
+  isP = POGL && portrait; // Pogl은 가로 고정이 없어 세로에서도 친다
+  document.body.classList.toggle('portrait', isP);
+  $('rotateNote').hidden = !portrait || POGL;
   if (portrait) $('rotateMsg').innerHTML = coarse ? '휴대폰을 <span>가로로</span> 돌려 주세요' : '창을 <span>가로로 더 넓혀</span> 주세요';
   fit();
 }
@@ -1662,7 +1750,7 @@ segBind('segMode', 'mode', v => v); segBind('segGame', 'game', v => v); segBind(
 setupWinter();
 $('start').addEventListener('click', () => {
   if (cfg.mode === 'online') return createOnline();
-  leaveOnline(); $('menu').hidden = true; newGame(); gameBegin(); applyLayout(); if (!tutSeen()) tutOpen();
+  leaveOnline(); $('menu').hidden = true; newGame(); gameBegin(); applyLayout(); firstGuide();
 });
 /* 게임 중에 연 설정 창은 닫고 하던 게임을 계속할 수 있다 (처음 화면·경기 끝 뒤에는 닫을 게임이 없다) */
 const PLAYING_PHASES = ['aim', 'place', 'stroke', 'moving', 'settle'];
@@ -1693,7 +1781,7 @@ const TRACK = { q: [], ver: '', did: '', timer: null, off: false, sessionGames: 
 function trackInit() {
   const T = TRACK, nat = window.DangguNative && window.DangguNative.isNative ? window.DangguNative : null;
   T.off = location.protocol === 'file:' || /[?&]notrack/.test(location.search) || !apiBase();
-  T.plat = nat ? nat.platform : 'web';
+  T.plat = POGL ? 'pogl' : nat ? nat.platform : 'web';
   T.did = load('danggu.did');
   if (!T.did) { T.did = ((crypto.randomUUID && crypto.randomUUID()) || (Math.random().toString(36).slice(2) + Date.now().toString(36))).replace(/[^A-Za-z0-9]/g, '').slice(0, 32); store('danggu.did', T.did); }
   if (nat) nat.App.getInfo().then(i => { T.ver = String(i.version || '?'); }, () => { T.ver = '?'; });
@@ -1834,7 +1922,7 @@ function leaveOnline(tellServer) {
   clearTimeout(n.timer); clearInterval(n.ping);
   setTimeout(() => { try { n.ws && n.ws.close(); } catch (e) {} }, 100);
   net = null; $('netPill').hidden = true; $('lobby').hidden = true; $('btnRack').hidden = false;
-  if (tellServer) { try { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u); } catch (e) {} }
+  if (tellServer && !POGL) { try { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u); } catch (e) {} }
   segRepaint();
 }
 function segRepaint() { document.querySelectorAll('#segMode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cfg.mode))); paintMenu(); paintRules(); }
@@ -1844,7 +1932,7 @@ function onNetMessage(m) {
   if (m.type === 'welcome') {
     n.playerId = m.playerId; n.seat = m.seat; n.ready = true;
     store(ROOM_KEY, { code: n.code, playerId: m.playerId, at: Date.now() });
-    try { const u = new URL(location.href); u.searchParams.set('room', n.code); history.replaceState(null, '', u); } catch (e) {}
+    if (!POGL) { try { const u = new URL(location.href); u.searchParams.set('room', n.code); history.replaceState(null, '', u); } catch (e) {} } // Pogl iframe에서는 replaceState가 오류
     return;
   }
   if (m.type === 'error') {
@@ -1892,7 +1980,7 @@ function onState(s) {
     const mk = (seat, ballId, oppId) => ({ name: (s.seats[seat] && s.seats[seat].name) || '빈자리', ball: ballId, opp: oppId, score: 0, run: 0, high: 0, shots: 0, itemUsed: 0, itemBonus: false });
     players = POOL ? [mk(0, 'C'), mk(1, 'C')] : [mk(0, 'W', 'Y'), mk(1, 'Y', 'W')];
     applyLayout();
-    if (!tutSeen()) tutOpen();
+    firstGuide();
   }
   s.seats.forEach((st, i) => { if (players[i]) { players[i].name = st ? st.name : '나감'; players[i].off = !st || !st.connected; } });
   if (s.items) s.items.forEach((it, i) => { if (players[i]) { players[i].itemUsed = it.used; players[i].itemBonus = it.bonus; } });
@@ -2009,17 +2097,43 @@ function openLobby(status) {
   const playing = s && s.phase !== 'waiting';
   $('lobbyTitle').innerHTML = status ? esc(status) : playing ? `방 <span>${n.code}</span>` : '상대를 <span>기다리는 중</span>';
   $('lobbyText').textContent = playing ? '방 나가기를 누르면 상대에게 나갔다고 알려지고 이 판은 끝나요.'
-    : '친구에게 링크나 방 코드를 보내 주세요. 친구가 들어오면 바로 시작해요.';
+    : `친구에게 ${POGL ? '' : '링크나 '}방 코드를 보내 주세요. 친구가 들어오면 바로 시작해요.`;
+  $('copyErr').textContent = '';
   $('lobbyClose').hidden = !playing;
   $('lobby').hidden = false;
 }
 $('lobbyClose').addEventListener('click', () => { $('lobby').hidden = true; });
 $('lobbyLeave').addEventListener('click', () => { leaveOnline(true); phase = 'menu'; cfg.mode = 'online'; segRepaint(); $('menu').hidden = false; });
-$('copyLink').addEventListener('click', () => {
-  const v = $('lobbyLink').value;
-  const done = () => { $('copyLink').textContent = '복사됨'; setTimeout(() => $('copyLink').textContent = '복사', 1500); };
-  const fallback = () => { $('lobbyLink').select(); try { document.execCommand('copy'); done(); } catch (e) {} };
-  try { navigator.clipboard.writeText(v).then(done, fallback); } catch (e) { fallback(); }
+/** 잠깐 만든 입력칸의 글을 골라 복사한다. 성공했는지 돌려준다. */
+function execCopy(text) {
+  const prev = document.activeElement, area = document.createElement('textarea');
+  area.value = text; area.readOnly = true; // 휴대폰에서 화면 키보드가 뜨지 않게
+  area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(area);
+  let ok = false;
+  try { area.focus({ preventScroll: true }); area.select(); area.setSelectionRange(0, text.length); ok = document.execCommand('copy'); } catch (e) {}
+  area.remove();
+  try { if (prev) prev.focus({ preventScroll: true }); } catch (e) {}
+  return ok;
+}
+/** 다른 출처 iframe(Pogl) 안에서는 navigator.clipboard가 막혀 있어 execCommand를 먼저 쓴다 (클릭 직후라야 되므로 앞에 await를 두지 않는다) */
+async function copyText(text) {
+  let framed = true;
+  try { framed = window.self !== window.top; } catch (e) {}
+  if (framed && execCopy(text)) return true;
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  return !framed && execCopy(text);
+}
+function flashButton(btn, label, back) { btn.textContent = label; setTimeout(() => btn.textContent = back, 1500); }
+$('copyLink').addEventListener('click', async () => {
+  if (await copyText($('lobbyLink').value)) return flashButton($('copyLink'), '복사됨', '복사');
+  $('lobbyLink').select(); flashButton($('copyLink'), '복사 실패', '복사');
+});
+$('copyCode').addEventListener('click', async () => {
+  const code = net ? net.code : $('lobbyCode').textContent;
+  $('copyErr').textContent = '';
+  if (await copyText(code)) return flashButton($('copyCode'), '복사됨', '코드 복사');
+  $('copyErr').textContent = `복사하지 못했어요. 방 코드 ${code}를 직접 알려 주세요`;
 });
 
 function onlineOver() {
@@ -2037,7 +2151,8 @@ function onlineOver() {
 function bootOnline() {
   const nick = load(NICK_KEY); if (nick) $('nick').value = nick;
   let code = null;
-  try { code = (new URLSearchParams(location.search).get('room') || '').toUpperCase(); } catch (e) {}
+  // Pogl에는 초대 링크가 없다 (주소의 room 값은 플랫폼 것일 수 있어 읽지 않는다)
+  if (!POGL) { try { code = (new URLSearchParams(location.search).get('room') || '').toUpperCase(); } catch (e) {} }
   if (code && /^[A-Z0-9]{4}$/.test(code)) {
     cfg.mode = 'online'; segRepaint();
     $('joinCode').value = code;
@@ -2112,15 +2227,18 @@ function appGameOverAd(key) {
 
 function isTestAd(id) { return NATIVE.ads.testing || String(id).startsWith('ca-app-pub-3940256099942544/'); }
 
-/* ---------- 안내선+ 아이템 (앱에서만) ----------
+/* ---------- 안내선+ 아이템 (앱, Pogl) ----------
  * 이번 샷만 수구가 쿠션(또는 공)에 한 번 더 튕기는 것까지 안내선을 보여 준다.
  * 한 판에 사람마다 3번, 다 쓰면 광고를 보고 한 번 더 (판마다 한 번).
  * 온라인은 두 사람 다 앱일 때만 (서버가 횟수를 센다). 웹에는 광고가 없어서 아이템도 없다.
+ * Pogl: 혼자하기·같이하기에서만 사람마다 3번, 광고 충전 없음. 다 쓴 뒤 더 누르면 알려 주고 판마다 한 번 기록한다.
  */
 const ITEM_BASE = 3;
 let plusArmed = false;
 function itemsAllowed() {
-  if (!NATIVE || !players.length) return false;
+  if (!players.length) return false;
+  if (POGL) return !net;
+  if (!NATIVE) return false;
   if (net) return !!(net.state && net.state.itemsOn);
   return true;
 }
@@ -2141,7 +2259,7 @@ function paintItems() {
   $('plusRow').hidden = !on; $('mPlus').hidden = !on;
   if (!on) return;
   const i = net ? net.seat : cur, left = itemLeft(i), p = players[i];
-  const canAd = !left && !p.itemBonus && !!NATIVE.ads.rewarded;
+  const canAd = !!NATIVE && !left && !p.itemBonus && !!NATIVE.ads.rewarded; // Pogl(NATIVE 없음)에는 광고 충전이 없다
   const mine = canAct() && (!net || cur === net.seat);
   if (canAd && mine) { const ok = `${TRACK.gameT0}-${i}`; if (!TRACK.offered.has(ok)) { TRACK.offered.add(ok); track('reward_offer'); } }
   for (const [id, big] of [['plusBtn', true], ['mPlus', false]]) {
@@ -2149,8 +2267,10 @@ function paintItems() {
     b.classList.toggle('ad', canAd);
     b.setAttribute('aria-pressed', String(plusArmed && left > 0));
     if (canAd) b.innerHTML = big ? '<i>AD</i> 광고 보고 안내선+ 1번 더' : '<i>AD</i> +1';
-    else b.innerHTML = big ? `안내선+ <b>×${left}</b>` : `+ <b>${left}</b>`;
-    b.disabled = !mine || (!left && !canAd);
+    else b.innerHTML = big ? `안내선+ <b>×${left}</b>` : `${POGL ? '안내선+' : '+'} <b>${left}</b>`;
+    // Pogl에서는 다 써도 누를 수 있게 두고(흐리게만) 누르면 이유를 알려 준다
+    b.disabled = !mine || (!left && !canAd && !POGL);
+    b.classList.toggle('spent', POGL && !left);
     b.title = canAd ? '광고를 보면 안내선+를 한 번 더 쓸 수 있어요 (한 판에 한 번)' : '이번 샷만 쿠션 한 번 더 보기';
   }
   $('plusHelp').textContent = plusArmed && left ? '켜짐 · 이번 샷에 1번 써요' : canAd ? '다 썼어요 · 한 판에 한 번 광고로 충전' : left ? '이번 샷만 쿠션 한 번 더 보기' : '이번 판에는 다 썼어요';
@@ -2163,7 +2283,14 @@ function onPlus() {
     if (plusArmed && !guideOn) { guideOn = true; $('guideOn').checked = true; $('mGuide').setAttribute('aria-pressed', 'true'); }
     guideDirty = true; paintItems(); appHaptic('shot'); return;
   }
+  if (POGL) return itemSpent();
   if (!players[cur].itemBonus && NATIVE.ads.rewarded) watchItemAd();
+}
+/** Pogl: 다 쓴 뒤 더 쓰려고 누름. 같은 사람·같은 판은 한 번만 센다 */
+function itemSpent() {
+  const p = players[cur];
+  toast('이번 판에는 다 썼어요', '새 판에서 다시 3번 쓸 수 있어요', 'bad');
+  if (!p.moreSent) { p.moreSent = true; track('item_more'); }
 }
 $('plusBtn').addEventListener('click', onPlus);
 $('mPlus').addEventListener('click', onPlus);
@@ -2202,7 +2329,7 @@ function watchItemAd() {
   AdMob.showRewardVideoAd().then(() => { rewarded = true; }, () => { failed = true; finish(); });
 }
 
-/** 초대 링크(https://danggu.ohsangplay.com/?room=코드, danggu://join?room=코드)로 앱이 열렸을 때 */
+/** 초대 링크(danggu.ohsangplay.com/?room=코드, danggu://join?room=코드)로 앱이 열렸을 때 */
 function openInvite(url) {
   let code = '';
   try {
@@ -2252,6 +2379,19 @@ function bootApp() {
   startAppAds();
 }
 
+/* ---------- Pogl 빌드에서만 ---------- */
+function bootPogl() {
+  if (!POGL) return;
+  document.body.classList.add('pogl');
+  for (const el of [document.querySelector('.top'), $('score'), $('mLeft'), $('mRight')]) el.setAttribute('data-pogl-ui', 'overlay');
+  $('segLayout').closest('.ctl').hidden = true; // 화면 배치는 자동
+  $('inviteCtl').hidden = true; $('copyCode').hidden = false; // 초대는 방 코드만
+  // 시작 메뉴가 열려 있는 동안만 표시 (Pogl 자동 검사가 이 버튼으로 게임에 들어간다)
+  const mark = () => $('menu').hidden ? $('start').removeAttribute('data-pogl-card') : $('start').setAttribute('data-pogl-card', 'start');
+  new MutationObserver(mark).observe($('menu'), { attributes: true, attributeFilter: ['hidden'] });
+  mark();
+}
+
 /* 루프 */
 let last = performance.now(), acc = 0;
 function loop(now) {
@@ -2274,10 +2414,14 @@ function loop(now) {
 // 메뉴 뒤로 보이는 첫 화면: 4구 배치 미리보기
 newGame(); phase = 'menu';
 addEventListener('resize', () => { applyLayout(); });
+bootPogl();
 applyLayout(); syncUI(); requestAnimationFrame(loop);
 bootOnline();
 bootApp();
 trackInit();
+// Pogl: 처음 열 때 시작 버튼에 초점 (Enter로 시작). iframe이 조작 전 초점 이동을 막아 둔 곳에서는 부르지 않는다 (막힌 호출은 오류로 남는다)
+const fp = document.featurePolicy, focusBlocked = !!fp && fp.features().includes('focus-without-user-activation') && !fp.allowsFeature('focus-without-user-activation');
+if (POGL && !$('menu').hidden && !focusBlocked) $('start').focus({ preventScroll: true });
 </script>
 
 </body>

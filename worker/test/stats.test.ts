@@ -19,6 +19,13 @@ describe('사용 기록 검사', () => {
     expect(parseBatch({ did: 'a', plat: 'pc', ev: [] })).toBeNull();
     expect(parseBatch(null)).toBeNull();
   });
+  it('Pogl에서 온 기록도 받는다', () => {
+    expect(parseBatch({ did: 'a', plat: 'pogl', ver: 'web', ev: [{ e: 'open' }] })?.plat).toBe('pogl');
+  });
+  it('안내선+를 다 쓴 뒤 누른 기록(item_more)을 받는다', () => {
+    const b = parseBatch({ did: 'a', plat: 'pogl', ev: [{ e: 'item_more', mode: 'duo', game: '4' }] });
+    expect(b?.events).toEqual([{ e: 'item_more', mode: 'duo', game: '4', k: '' }]);
+  });
   it('한 번에 너무 많이 보내면 잘라서 받는다', () => {
     const b = parseBatch({ did: 'a', plat: 'android', ev: Array.from({ length: 200 }, () => ({ e: 'open' })) });
     expect(b?.events.length).toBe(MAX_EVENTS);
