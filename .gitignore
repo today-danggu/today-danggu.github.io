@@ -10,3 +10,4 @@ GoogleService-Info.plist
 app/www-ads.json
 app/build/
 app/out/
+build/
