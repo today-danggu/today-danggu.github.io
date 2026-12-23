@@ -29,4 +29,5 @@ new_sqlite_classes = ["DangguStats"]
 
 [vars]
 # 서버를 쓸 수 있는 웹 주소. https://localhost(안드로이드 앱), capacitor://localhost(iOS 앱)
-ALLOWED_ORIGINS = "https://danggu.ohsangplay.com,https://today-danggu.github.io,http://localhost,http://127.0.0.1,https://localhost,capacitor://localhost"
+# https://*.poglusercontent.com: Pogl 게임 주소 (하위 도메인 한 칸만, src/origins.ts)
+ALLOWED_ORIGINS = "https://danggu.ohsangplay.com,https://today-danggu.github.io,http://localhost,http://127.0.0.1,https://localhost,capacitor://localhost,https://*.poglusercontent.com"

@@ -44,7 +44,7 @@ export function parseBatch(body: unknown): IngestBatch | null {
   if (!body || typeof body !== 'object') return null;
   const b = body as Record<string, unknown>;
   const did = dim(b.did, 40);
-  const plat = ['ios', 'android', 'web'].includes(b.plat as string) ? (b.plat as string) : '';
+  const plat = ['ios', 'android', 'web', 'pogl'].includes(b.plat as string) ? (b.plat as string) : '';
   if (!did || !plat || !Array.isArray(b.ev)) return null;
   const events: IngestEvent[] = [];
   for (const raw of b.ev.slice(0, MAX_EVENTS)) {

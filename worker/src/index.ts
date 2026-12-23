@@ -4,6 +4,7 @@ import { parseBatch } from './events';
 import { isGameKind, isRoomCode, isTarget, randomRoomCode } from './match';
 import { HttpError, json, readJson } from './http';
 import { withoutPrefix } from './routing';
+import { isAllowedOrigin } from './origins';
 
 export { DangguRoom, DangguStats };
 
@@ -15,21 +16,9 @@ export interface Env {
   STATS_KEY?: string;
 }
 
-export function isAllowedOrigin(origin: string, env: Env): boolean {
-  const allowed = (env.ALLOWED_ORIGINS ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return allowed.some(
-    (entry) =>
-      origin === entry ||
-      ((entry.endsWith('://localhost') || entry.endsWith('://127.0.0.1')) && origin.startsWith(`${entry}:`)),
-  );
-}
-
 function corsHeaders(request: Request, env: Env): Record<string, string> {
   const origin = request.headers.get('Origin');
-  if (!origin || !isAllowedOrigin(origin, env)) return {};
+  if (!origin || !isAllowedOrigin(origin, env.ALLOWED_ORIGINS)) return {};
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -42,7 +31,7 @@ function corsHeaders(request: Request, env: Env): Record<string, string> {
 /** 방 만들기: 종목(4구·3구)과 목표 점수는 방장이 정한다. */
 async function createRoom(request: Request, env: Env): Promise<Response> {
   const origin = request.headers.get('Origin');
-  if (origin && !isAllowedOrigin(origin, env)) throw new HttpError(403, '허용되지 않은 주소예요');
+  if (origin && !isAllowedOrigin(origin, env.ALLOWED_ORIGINS)) throw new HttpError(403, '허용되지 않은 주소예요');
   const body = await readJson(request);
   const { game, target } = body;
   if (!isGameKind(game)) throw new HttpError(400, '종목을 골라 주세요');
@@ -59,7 +48,7 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
 /** 방 WebSocket 연결을 해당 방(Durable Object)으로 넘긴다. */
 function connectRoom(request: Request, env: Env, code: string, url: URL): Promise<Response> {
   const origin = request.headers.get('Origin');
-  if (origin && !isAllowedOrigin(origin, env)) throw new HttpError(403, '허용되지 않은 주소예요');
+  if (origin && !isAllowedOrigin(origin, env.ALLOWED_ORIGINS)) throw new HttpError(403, '허용되지 않은 주소예요');
   if (!isRoomCode(code)) throw new HttpError(400, '방 코드가 올바르지 않아요');
   if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') throw new HttpError(426, 'WebSocket 연결이 필요해요');
   const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
@@ -71,7 +60,7 @@ const statsStub = (env: Env) => env.STATS.get(env.STATS.idFromName('all'));
 /** 사용 기록 받기. sendBeacon(text/plain)으로 오기도 해서 본문을 글자로 읽는다. */
 async function ingestEvents(request: Request, env: Env): Promise<Response> {
   const origin = request.headers.get('Origin');
-  if (origin && !isAllowedOrigin(origin, env)) throw new HttpError(403, '허용되지 않은 주소예요');
+  if (origin && !isAllowedOrigin(origin, env.ALLOWED_ORIGINS)) throw new HttpError(403, '허용되지 않은 주소예요');
   const text = await request.text();
   if (text.length > 16_000) throw new HttpError(413, '너무 커요');
   let body: unknown;
