@@ -9,6 +9,7 @@ export const EVENTS = [
   'session_game', // 한 번 켜서 끝낸 n번째 판 (k: n, 10 이상은 10)
   'item_use', // 안내선+ 사용 (k: 이 판에서 몇 번째)
   'item_game', // 판이 끝났을 때 안내선+를 쓴 횟수 (k: 0~4)
+  'item_more', // 안내선+를 다 쓴 뒤 더 쓰려고 누름 (Pogl, 사람·판마다 한 번)
   'reward_offer', // 보상형 버튼(AD +1)이 보임
   'reward_click', // 보상형 버튼을 누름
   'reward_notready', // 눌렀는데 광고가 준비 안 됨

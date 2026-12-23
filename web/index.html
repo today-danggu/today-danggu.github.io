@@ -230,6 +230,10 @@ body.m .loupe{--lz:128px}
 @media (prefers-reduced-motion:reduce){.toast,.pcard{transition:none}}
 /* ---------- Pogl(pogl.com) 빌드에서만 (body.pogl) ---------- */
 body.pogl .menu-foot{display:none}
+body.pogl .plus.spent{opacity:.4}
+/* 휴대폰: 안내선+는 안내선 버튼 아래에 */
+body.pogl.m .mguides{flex-direction:column;align-items:center}
+body.pogl.m .mplus-btn{white-space:nowrap;justify-content:center}
 body.pogl #menu{word-break:keep-all}
 body.pogl .toast{width:max-content;max-width:calc(100% - 16px);word-break:keep-all}
 body.pogl .lobby-copy{margin-left:auto;align-self:center;min-height:44px}
@@ -261,7 +265,7 @@ body.pogl.portrait .pname{white-space:nowrap;overflow:hidden;text-overflow:ellip
 body.pogl.portrait .game{grid-column:1;grid-row:3;grid-template-columns:46px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:6px}
 body.pogl.portrait #mLeft{grid-column:1;grid-row:1}
 body.pogl.portrait .stage{grid-column:2;grid-row:1}
-body.pogl.portrait #mRight{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:64px minmax(0,1fr) 56px 60px;grid-template-rows:auto auto;gap:2px 8px;align-items:center;justify-items:center}
+body.pogl.portrait #mRight{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:64px minmax(0,1fr) 54px 68px;grid-template-rows:auto auto;gap:2px 8px;align-items:center;justify-items:center}
 body.pogl.portrait #mTipBtn{grid-column:1;grid-row:1}
 body.pogl.portrait #mTipVal{grid-column:1;grid-row:2}
 body.pogl.portrait #mThick{grid-column:2;grid-row:1;max-width:150px}
@@ -269,7 +273,8 @@ body.pogl.portrait #mThickVal{grid-column:2;grid-row:2}
 body.pogl.portrait .mhint{display:none}
 body.pogl.portrait #wheel{grid-column:3;grid-row:1/3;height:92px}
 body.pogl.portrait .mguides{grid-column:4;grid-row:1/3}
-body.pogl.portrait .mguide{min-width:56px;min-height:48px;padding:4px}
+body.pogl.portrait .mguides{gap:4px}
+body.pogl.portrait .mguide,body.pogl.portrait .mplus-btn{width:68px;min-height:44px;padding:4px 2px}
 body.pogl.portrait .loupe{--lz:112px}
 body.pogl.portrait .modal.pop{justify-items:center;align-items:end;padding:8px}
 body.pogl.portrait .modal.pop .sheet{gap:8px;padding:12px}
@@ -362,7 +367,7 @@ body.pogl.portrait #thickPop .scale,body.pogl.portrait .pop-hint{display:none}
       <div class="wheel" id="wheel" aria-label="미세 조준 휠"></div>
       <div class="mguides">
         <button class="mguide" id="mGuide" type="button" aria-pressed="true">안내선</button>
-        <button class="plus" id="mPlus" type="button" aria-pressed="false" hidden></button>
+        <button class="plus mplus-btn" id="mPlus" type="button" aria-pressed="false" hidden></button>
       </div>
     </div>
   </div>
@@ -2222,15 +2227,18 @@ function appGameOverAd(key) {
 
 function isTestAd(id) { return NATIVE.ads.testing || String(id).startsWith('ca-app-pub-3940256099942544/'); }
 
-/* ---------- 안내선+ 아이템 (앱에서만) ----------
+/* ---------- 안내선+ 아이템 (앱, Pogl) ----------
  * 이번 샷만 수구가 쿠션(또는 공)에 한 번 더 튕기는 것까지 안내선을 보여 준다.
  * 한 판에 사람마다 3번, 다 쓰면 광고를 보고 한 번 더 (판마다 한 번).
  * 온라인은 두 사람 다 앱일 때만 (서버가 횟수를 센다). 웹에는 광고가 없어서 아이템도 없다.
+ * Pogl: 혼자하기·같이하기에서만 사람마다 3번, 광고 충전 없음. 다 쓴 뒤 더 누르면 알려 주고 판마다 한 번 기록한다.
  */
 const ITEM_BASE = 3;
 let plusArmed = false;
 function itemsAllowed() {
-  if (!NATIVE || !players.length) return false;
+  if (!players.length) return false;
+  if (POGL) return !net;
+  if (!NATIVE) return false;
   if (net) return !!(net.state && net.state.itemsOn);
   return true;
 }
@@ -2251,7 +2259,7 @@ function paintItems() {
   $('plusRow').hidden = !on; $('mPlus').hidden = !on;
   if (!on) return;
   const i = net ? net.seat : cur, left = itemLeft(i), p = players[i];
-  const canAd = !left && !p.itemBonus && !!NATIVE.ads.rewarded;
+  const canAd = !!NATIVE && !left && !p.itemBonus && !!NATIVE.ads.rewarded; // Pogl(NATIVE 없음)에는 광고 충전이 없다
   const mine = canAct() && (!net || cur === net.seat);
   if (canAd && mine) { const ok = `${TRACK.gameT0}-${i}`; if (!TRACK.offered.has(ok)) { TRACK.offered.add(ok); track('reward_offer'); } }
   for (const [id, big] of [['plusBtn', true], ['mPlus', false]]) {
@@ -2259,8 +2267,10 @@ function paintItems() {
     b.classList.toggle('ad', canAd);
     b.setAttribute('aria-pressed', String(plusArmed && left > 0));
     if (canAd) b.innerHTML = big ? '<i>AD</i> 광고 보고 안내선+ 1번 더' : '<i>AD</i> +1';
-    else b.innerHTML = big ? `안내선+ <b>×${left}</b>` : `+ <b>${left}</b>`;
-    b.disabled = !mine || (!left && !canAd);
+    else b.innerHTML = big ? `안내선+ <b>×${left}</b>` : `${POGL ? '안내선+' : '+'} <b>${left}</b>`;
+    // Pogl에서는 다 써도 누를 수 있게 두고(흐리게만) 누르면 이유를 알려 준다
+    b.disabled = !mine || (!left && !canAd && !POGL);
+    b.classList.toggle('spent', POGL && !left);
     b.title = canAd ? '광고를 보면 안내선+를 한 번 더 쓸 수 있어요 (한 판에 한 번)' : '이번 샷만 쿠션 한 번 더 보기';
   }
   $('plusHelp').textContent = plusArmed && left ? '켜짐 · 이번 샷에 1번 써요' : canAd ? '다 썼어요 · 한 판에 한 번 광고로 충전' : left ? '이번 샷만 쿠션 한 번 더 보기' : '이번 판에는 다 썼어요';
@@ -2273,7 +2283,14 @@ function onPlus() {
     if (plusArmed && !guideOn) { guideOn = true; $('guideOn').checked = true; $('mGuide').setAttribute('aria-pressed', 'true'); }
     guideDirty = true; paintItems(); appHaptic('shot'); return;
   }
+  if (POGL) return itemSpent();
   if (!players[cur].itemBonus && NATIVE.ads.rewarded) watchItemAd();
+}
+/** Pogl: 다 쓴 뒤 더 쓰려고 누름. 같은 사람·같은 판은 한 번만 센다 */
+function itemSpent() {
+  const p = players[cur];
+  toast('이번 판에는 다 썼어요', '새 판에서 다시 3번 쓸 수 있어요', 'bad');
+  if (!p.moreSent) { p.moreSent = true; track('item_more'); }
 }
 $('plusBtn').addEventListener('click', onPlus);
 $('mPlus').addEventListener('click', onPlus);

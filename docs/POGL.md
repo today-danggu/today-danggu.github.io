@@ -17,7 +17,7 @@
 | 사용 기록 플랫폼 | web / ios / android | pogl |
 | 글꼴 | Google Fonts | 같이 올리는 `fonts/` |
 
-광고와 안내선+ 아이템은 앱·애드센스 전용이라 나오지 않는다. 온라인 서버는 같이 쓴다
+광고는 나오지 않는다. 안내선+는 혼자하기·같이하기에서 사람마다 한 판에 3번(광고 충전 없음, 온라인은 끔)이고, 다 쓴 뒤 누르면 `item_more`를 기록한다. 온라인 서버는 같이 쓴다
 (`worker/wrangler.toml`의 `https://*.poglusercontent.com`, 하위 도메인 한 칸만: `worker/src/origins.ts`).
 
 ## 빌드
