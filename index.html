@@ -1,0 +1,2421 @@
+<!doctype html>
+<html lang="ko" data-pogl-room="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="4구·3구를 혼자 또는 둘이 즐기는 웹 당구 게임. 당점·두께에 따라 한 번 튕긴 뒤까지 보여 주는 안내선.">
+<meta name="theme-color" content="#12161b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0}
+body{font-size:14px}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+<title>오늘도 당구</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* Layout: night billiard hall — table is the stage, controls sit in a side rack (stacked below on phones). Single dark look by choice. */
+:root{
+  --bg:#12161b; --panel:#1a2028; --panel-2:#212934; --line:#2d3743;
+  --fg:#ece6d8; --muted:#95a0ab; --brass:#d4a64b; --brass-ink:#1b1407;
+  --good:#5cb67f; --bad:#e2574c; --cloth:#1f5c9e;
+  --f-display:"Black Han Sans","IBM Plex Sans KR",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans KR",system-ui,-apple-system,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+/* 게임 화면: 길게 눌러도 글자 선택·이미지 끌기·확대·당겨서 새로고침이 생기지 않게 */
+html,body{overscroll-behavior:none}
+.app,.modal{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas,svg,img{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.game canvas,.pstrip,.wheel,.mtip{touch-action:none}
+.field,#lobbyLink{-webkit-user-select:text;user-select:text}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit}
+body{overflow:hidden}
+.shell{height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,100%);justify-content:center}
+.app{height:100%;min-width:0;width:100%;grid-template-rows:auto auto minmax(0,1fr) auto;max-width:1400px;margin:0 auto;padding-block:10px 12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:12px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-family:var(--f-display);font-size:26px;letter-spacing:.02em;line-height:1;color:var(--fg)}
+.brand span{color:var(--brass)}
+.meta{color:var(--muted);font-size:13px}
+.top .spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel-2);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600;font-size:14px}
+.btn:hover{border-color:#47556a}
+.btn:focus-visible,.chip:focus-visible,.seg button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 14px;display:flex;align-items:center;gap:12px;transition:border-color .2s}
+.pcard.on{border-color:var(--brass);box-shadow:0 0 0 1px var(--brass) inset}
+.pdot{width:22px;height:22px;border-radius:50%;flex:none;box-shadow:inset -3px -4px 6px rgba(0,0,0,.35)}
+.pname{font-weight:600;font-size:14px}
+.psub{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.pts{margin-left:auto;font-family:var(--f-display);font-size:28px;line-height:1;font-variant-numeric:tabular-nums}
+.pts small{font-family:var(--f-body);font-size:13px;color:var(--muted);font-weight:500;margin-left:3px}
+.turn-tag{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--brass-ink);background:var(--brass);border-radius:6px;padding:1px 6px}
+
+.game{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr);min-height:0;align-items:stretch}
+.stage{position:relative;display:flex;justify-content:center;align-items:center;min-width:0;min-height:0;height:100%}
+#table{display:block;touch-action:none;border-radius:18px;cursor:crosshair}
+.toast{position:absolute;left:50%;top:14px;transform:translate(-50%,-6px);background:rgba(18,22,27,.92);border:1px solid var(--line);border-radius:12px;padding:8px 16px;text-align:center;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;min-width:180px}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast b{display:block;font-family:var(--f-display);font-size:22px;font-weight:400;line-height:1.2}
+.toast span{font-size:13px;color:var(--muted)}
+.toast.good b{color:var(--good)} .toast.bad b{color:var(--bad)}
+
+.rack{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:12px;align-content:start;overflow-y:auto;min-height:0;max-height:100%}
+.ctl{display:grid;gap:8px;min-width:0}
+.ctl-h{display:flex;align-items:baseline;gap:8px}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--muted)}
+.val{margin-left:auto;font-family:var(--f-mono);font-size:13px;color:var(--fg);font-variant-numeric:tabular-nums;text-align:right}
+.tip-row{display:flex;gap:14px;align-items:center}
+#tipPad{width:104px;height:104px;flex:none;touch-action:none;cursor:pointer;border-radius:50%}
+.tip-help{font-size:12px;color:var(--muted);display:grid;gap:4px}
+.tip-help b{color:var(--fg);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--brass);height:28px}
+.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:-6px}
+#thickView{cursor:ew-resize;touch-action:none;width:100%;max-width:250px;aspect-ratio:560/200;height:auto;justify-self:center;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.scale{margin-top:0}
+.meter{height:12px;border-radius:6px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.meter i{display:block;height:100%;width:45%;background:linear-gradient(90deg,#7a6a3e,var(--brass) 60%,#e8763f);border-radius:6px}
+.hint{font-size:12px;color:var(--muted)}
+#table.grab{cursor:grabbing}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel-2);border-radius:999px;padding:4px 10px 4px 6px;font-size:13px;cursor:pointer}
+.chip i{width:14px;height:14px;border-radius:50%;display:block}
+.chip[aria-pressed="true"]{border-color:var(--brass);background:#2b2a22}
+.chip.warn{color:#f0a29b}
+.fine{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.fine button{border:1px solid var(--line);background:var(--panel-2);border-radius:9px;padding:7px 0;cursor:pointer;font-family:var(--f-mono);font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.toggle{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.toggle input{width:18px;height:18px;accent-color:var(--brass)}
+.shoot{width:100%;border:0;border-radius:12px;padding:14px;background:var(--brass);color:var(--brass-ink);font-family:var(--f-display);font-size:22px;letter-spacing:.06em;cursor:pointer}
+.shoot:disabled{opacity:.45;cursor:default}
+.keys{font-size:12px;color:var(--muted)}
+.keys kbd{font-family:var(--f-mono);font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+
+.modal{position:fixed;inset:0;background:rgba(8,10,13,.72);display:grid;place-items:center;padding:20px max(16px,env(safe-area-inset-right,0px)) 20px max(16px,env(safe-area-inset-left,0px));z-index:20;overflow:auto}
+.sheet{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;width:min(460px,100%);display:grid;gap:16px}
+.sheet-x{position:absolute;top:10px;right:10px;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--panel-2);color:var(--fg);font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.sheet-x:hover{border-color:#47556a}
+/* 휴대폰 가로: 설정 창을 두 칸으로 줄이고, 닫기 버튼은 화면 모서리에 고정 (창이 길어 스크롤돼도 보이게) */
+body.m .sheet-x{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));z-index:30;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+body.m #menu{align-items:start;padding-block:10px}
+body.m #menu .sheet{width:min(780px,100%);grid-template-columns:1fr 1fr;gap:10px 18px;padding:14px 18px}
+body.m #menu .sheet h2{grid-column:1/-1;font-size:24px}
+body.m #menu .rules,body.m #menu #start,body.m #menu .menu-foot,body.m #onlineBox{grid-column:1/-1}
+body.m #menu .seg button{padding:6px 4px;font-size:13px}
+body.m #menu .seg button small{font-size:10px}
+body.m #menu .rules{font-size:12px;padding:8px 10px;line-height:1.5}
+body.m #menu #start{font-size:18px;padding:10px}
+.field{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px}
+.field.code{font-family:var(--f-mono);letter-spacing:.3em;text-transform:uppercase;width:auto;flex:1;min-width:0}
+.join-row{display:flex;gap:8px;align-items:center}
+.join-row .field{flex:1;min-width:0}
+.form-err{color:var(--bad);font-size:13px;min-height:0}
+.form-err:empty{display:none}
+.codebox{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.codebox b{font-family:var(--f-mono);font-size:34px;letter-spacing:.25em;color:var(--brass);font-weight:600}
+.netpill{font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap;color:var(--muted)}
+.netpill.me{color:var(--brass-ink);background:var(--brass);border-color:var(--brass)}
+.netpill.off{color:#f0a29b;border-color:#6b3a36}
+.conn-off{font-size:11px;color:#f0a29b;font-weight:600}
+body.m .netpill{padding:2px 8px;font-size:11px}
+.sheet h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:30px;line-height:1.1;text-wrap:balance}
+.sheet h2 span{color:var(--brass)}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{border:0;background:transparent;border-radius:9px;padding:9px 6px;cursor:pointer;font-weight:600;font-size:14px;line-height:1.25}
+.seg button small{display:block;font-weight:400;font-size:11px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--panel-2);box-shadow:0 0 0 1px var(--brass) inset}
+.rules{font-size:13px;color:var(--muted);background:var(--bg);border-radius:10px;padding:10px 12px;line-height:1.6}
+.rules b{color:var(--fg)}
+.result{font-size:15px;color:var(--muted)}
+.result b{color:var(--fg)}
+.tut-fig{background:var(--bg);border:1px solid var(--line);border-radius:14px;display:grid;place-items:center;padding:10px}
+.tut-fig svg{width:100%;max-width:340px;height:auto;display:block}
+.tut-step{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--brass)}
+.tut-body{font-size:15px;line-height:1.65;color:var(--fg)}
+.tut-body b{color:var(--brass)}
+.dots{display:flex;gap:6px;justify-content:center}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--brass);width:20px;border-radius:4px}
+.tut-nav{display:flex;gap:8px;align-items:center}
+.tut-nav .shoot{flex:1;font-size:18px;padding:11px}
+.linkbtn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:6px 4px;text-decoration:underline;text-underline-offset:3px}
+/* 휴대폰(가로) 레이아웃 */
+.mside{display:none}
+body.m{overflow:hidden}
+body.m .app{height:100%;max-width:none;padding-block:4px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);gap:6px 10px}
+body.m .brand{font-size:18px}
+body.m .meta{display:none}
+body.m .top{gap:6px;flex-wrap:nowrap;min-width:0}
+body.m .top .btn{padding:4px 9px;font-size:12px;border-radius:8px;white-space:nowrap}
+body.m .score{display:flex;gap:6px;grid-row:1;grid-column:2}
+body.m .pcard{padding:2px 10px;gap:8px;border-radius:9px}
+body.m .pdot{width:13px;height:13px}
+body.m .psub{display:none}
+body.m .pname{font-size:12px}
+body.m .pts{font-size:20px}
+body.m .pts small{font-size:11px}
+body.m .turn-tag{display:none}
+body.m .game{grid-column:1/-1;grid-template-columns:52px minmax(0,1fr) 124px;min-height:0;gap:8px;align-items:stretch}
+body.m .rack{display:none}
+body.m .stage{height:100%;min-height:0;align-items:center}
+body.m .mside{display:flex;flex-direction:column;gap:6px;min-height:0;align-items:center}
+.mlabel{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--muted)}
+.mval{font-family:var(--f-mono);font-size:11px;color:var(--fg);text-align:center;font-variant-numeric:tabular-nums;line-height:1.3;min-height:1.3em}
+.pstrip{flex:1;width:46px;min-height:80px;position:relative;border-radius:12px;background:var(--panel);border:1px solid var(--line);overflow:hidden;touch-action:none;cursor:grab}
+.pfill{position:absolute;left:0;right:0;top:0;height:0;background:linear-gradient(180deg,#7a6a3e,var(--brass) 60%,#e8763f);opacity:.85}
+.pcue.cane{background:linear-gradient(180deg,#4b7fc4 0 6px,#efe8d6 6px 16px,transparent 16px),repeating-linear-gradient(160deg,#f7f3ec 0 7px,#d3242f 7px 13px) 0 16px/100% calc(100% - 16px) no-repeat}
+.pcue{position:absolute;left:50%;width:10px;margin-left:-5px;top:8px;height:58%;border-radius:5px;background:linear-gradient(180deg,#4b7fc4 0 6px,#efe8d6 6px 16px,#d9b47e 16px 72%,#2a1a12 72%)}
+.mhint{font-size:10px;color:var(--muted);margin-top:-4px}
+.mtip{border:0;background:none;padding:0;width:62px;height:62px;border-radius:50%;cursor:pointer;flex:none}
+.mtip canvas{width:100%;height:100%;display:block}
+#mThick{cursor:ew-resize;touch-action:none;width:100%;aspect-ratio:560/320;height:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;flex:none}
+.wheel{flex:1;width:54px;min-height:56px;border-radius:12px;border:1px solid var(--line);background:repeating-linear-gradient(180deg,#323d4a 0 2px,#1a2028 2px 10px);touch-action:none;cursor:ns-resize;box-shadow:inset 0 14px 12px -8px #000,inset 0 -14px 12px -8px #000}
+.mguide{border:1px solid var(--line);background:var(--panel-2);border-radius:8px;padding:4px 8px;font-size:12px;cursor:pointer;flex:none}
+.mguide[aria-pressed="true"]{border-color:var(--brass);color:var(--brass)}
+/* 안내선+ 아이템 (앱에서만) */
+.mguides{display:flex;gap:4px;flex:none;width:100%;justify-content:center}
+.plus{border:1px solid #6b5a33;background:#2a2518;color:var(--brass);border-radius:8px;padding:4px 7px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;line-height:1.2;display:inline-flex;align-items:center;gap:4px}
+.plus b{font-family:var(--f-mono);font-weight:600}
+.plus[aria-pressed="true"]{background:var(--brass);color:var(--brass-ink);border-color:var(--brass);box-shadow:0 0 0 2px rgba(212,166,75,.35)}
+.plus.ad{border-style:dashed;color:var(--fg);background:var(--panel-2)}
+.plus.ad i{font-style:normal;font-size:9px;font-weight:700;letter-spacing:.06em;background:var(--brass);color:var(--brass-ink);border-radius:4px;padding:1px 4px}
+.plus:disabled{opacity:.4;cursor:default}
+.plus-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.plus-row .plus{font-size:13px;padding:6px 12px}
+.plus-help{font-size:12px;color:var(--muted)}
+.pitem{display:inline-block;font-family:var(--f-mono);font-size:11px;font-weight:600;color:var(--brass);border:1px solid #6b5a33;border-radius:5px;padding:0 4px;margin-left:4px;line-height:1.4;vertical-align:1px}
+.pitem.out{color:var(--muted);border-color:var(--line)}
+body.m .pitem{font-size:10px;padding:0 3px}
+.spin-sheet{width:min(320px,100%);gap:12px}
+/* 당점·두께 팝업: 당구대가 보이게 옅은 배경, 오른쪽에 붙여서. 바깥을 누르면 닫힘 */
+.modal.pop{background:rgba(8,10,13,.32)}
+body.m .modal.pop{justify-items:end;padding-right:calc(136px + env(safe-area-inset-right,0px));padding-block:8px;align-items:center}
+body.m .modal.pop .sheet{padding:14px;gap:10px;width:min(300px,100%);max-height:100%;overflow:auto}
+body.m #tipPadBig{width:min(180px,48vh);height:min(180px,48vh)}
+.placebtn{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);border:0;border-radius:999px;padding:10px 22px;background:var(--brass);color:var(--brass-ink);font-family:var(--f-display);font-size:18px;letter-spacing:.04em;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.4);z-index:4}
+.menu-foot{text-align:center;font-size:12px}
+.menu-foot a{color:var(--muted)}
+.pop-hint{font-size:11px;color:var(--muted);text-align:center}
+#thickBig{width:100%;aspect-ratio:560/320;height:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;touch-action:none;cursor:ew-resize}
+.fine-3{grid-template-columns:repeat(3,1fr)}
+#mThick{cursor:pointer}
+#tipPadBig{width:200px;height:200px;justify-self:center;touch-action:none;border-radius:50%;cursor:pointer}
+/* 광고 자리 (웹: 애드센스 연결 전 자리 표시) */
+.ad-slot{display:none;place-items:center;border:1px dashed #3a4654;border-radius:10px;color:#6f7b87;font-size:11px;letter-spacing:.08em;text-align:center;background:repeating-linear-gradient(135deg,transparent 0 10px,rgba(255,255,255,.015) 10px 20px)}
+body.ads-side .shell{grid-template-columns:160px minmax(0,1400px) 160px;gap:20px;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+body.ads-side .ad-side{display:grid;width:160px;height:min(600px,calc(100% - 24px));align-self:center}
+body.ads-side .app{padding-left:0;padding-right:0}
+body.ads-bottom .ad-bottom{display:grid;width:min(728px,100%);height:90px;justify-self:center}
+.ad-box{width:300px;max-width:100%;height:250px;justify-self:center}
+body.ads-on .ad-box{display:grid}
+body.m .ad-bottom,body.m .ad-side{display:none!important}
+/* 조준 돋보기 */
+.loupe{position:absolute;width:var(--lz,170px);height:var(--lz,170px);border-radius:50%;border:3px solid var(--brass);box-shadow:0 10px 28px rgba(0,0,0,.55);pointer-events:none;z-index:3;background:#1b5592}
+body.m .loupe{--lz:128px}
+@media (prefers-reduced-motion:reduce){.toast,.pcard{transition:none}}
+/* ---------- Pogl(pogl.com) 빌드에서만 (body.pogl) ---------- */
+body.pogl .menu-foot{display:none}
+body.pogl .plus.spent{opacity:.4}
+/* 휴대폰: 안내선+는 안내선 버튼 아래에 */
+body.pogl.m .mguides{flex-direction:column;align-items:center}
+body.pogl.m .mplus-btn{white-space:nowrap;justify-content:center}
+body.pogl #menu{word-break:keep-all}
+body.pogl .toast{width:max-content;max-width:calc(100% - 16px);word-break:keep-all}
+body.pogl .lobby-copy{margin-left:auto;align-self:center;min-height:44px}
+.pg-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:min(240px,90%);background:rgba(18,22,27,.9);border:1px solid var(--brass);border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.55;text-align:center;word-break:keep-all;pointer-events:none;z-index:2}
+/* 데스크톱 배치: 낮은 창에서도 시작 버튼이 보이게 설정 창을 조금 촘촘하게 */
+body.pogl:not(.m) #menu .sheet{gap:10px;padding:18px 22px}
+/* 휴대폰 가로: 설정 창을 세 칸으로 */
+body.pogl.m:not(.portrait) #menu{padding-block:6px}
+body.pogl.m:not(.portrait) #menu .sheet{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;padding:10px 16px}
+body.pogl.m:not(.portrait) #menu .ctl{gap:4px;align-content:start}
+body.pogl.m:not(.portrait) #menu #onlineBox{order:1;grid-column:1/-1;grid-template-columns:auto minmax(0,1fr) minmax(0,1.6fr);align-items:center;gap:6px 10px}
+body.pogl.m:not(.portrait) #menu #onlineBox>.linkbtn,body.pogl.m:not(.portrait) #menu #onlineBox>.form-err{grid-column:1/-1}
+body.pogl.m:not(.portrait) #menu #winterRow{order:2}
+body.pogl.m:not(.portrait) #menu .rules{order:2;grid-column:2/-1;align-self:end}
+body.pogl.m:not(.portrait) #menu .sheet:has(#winterRow[hidden]) .rules{grid-column:1/-1}
+body.pogl.m:not(.portrait) #menu #start{order:3}
+/* 휴대폰 세로: 당구대를 세우고, 힘 막대는 왼쪽, 당점·두께·미세 조준·안내선은 아래 */
+body.pogl.portrait #menu{align-items:safe center;padding:8px}
+body.pogl.portrait #menu .sheet{grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 14px}
+body.pogl.portrait #menu .sheet h2{font-size:24px;padding-right:40px}
+body.pogl.portrait #menu .ctl{gap:4px}
+body.pogl.portrait .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);gap:6px;padding-left:max(6px,env(safe-area-inset-left,0px));padding-right:max(6px,env(safe-area-inset-right,0px))}
+body.pogl.portrait .top{grid-column:1;grid-row:1;flex-wrap:wrap}
+body.pogl.portrait .top .btn{min-height:36px}
+body.pogl.portrait .score{grid-column:1;grid-row:2}
+body.pogl.portrait .pcard{flex:1;min-width:0}
+body.pogl.portrait .pcard>div:nth-child(2){min-width:0}
+body.pogl.portrait .pname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.pogl.portrait .game{grid-column:1;grid-row:3;grid-template-columns:46px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:6px}
+body.pogl.portrait #mLeft{grid-column:1;grid-row:1}
+body.pogl.portrait .stage{grid-column:2;grid-row:1}
+body.pogl.portrait #mRight{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:64px minmax(0,1fr) 54px 68px;grid-template-rows:auto auto;gap:2px 8px;align-items:center;justify-items:center}
+body.pogl.portrait #mTipBtn{grid-column:1;grid-row:1}
+body.pogl.portrait #mTipVal{grid-column:1;grid-row:2}
+body.pogl.portrait #mThick{grid-column:2;grid-row:1;max-width:150px}
+body.pogl.portrait #mThickVal{grid-column:2;grid-row:2}
+body.pogl.portrait .mhint{display:none}
+body.pogl.portrait #wheel{grid-column:3;grid-row:1/3;height:92px}
+body.pogl.portrait .mguides{grid-column:4;grid-row:1/3}
+body.pogl.portrait .mguides{gap:4px}
+body.pogl.portrait .mguide,body.pogl.portrait .mplus-btn{width:68px;min-height:44px;padding:4px 2px}
+body.pogl.portrait .loupe{--lz:112px}
+body.pogl.portrait .modal.pop{justify-items:center;align-items:end;padding:8px}
+body.pogl.portrait .modal.pop .sheet{gap:8px;padding:12px}
+body.pogl.portrait #tipPadBig{width:min(160px,26vh);height:min(160px,26vh)}
+body.pogl.portrait #thickBig{width:min(220px,100%);justify-self:center}
+body.pogl.portrait #thickPop .scale,body.pogl.portrait .pop-hint{display:none}
+</style>
+<script src="js/config.js"></script>
+</head>
+<body>
+<div class="shell">
+<aside class="ad-slot ad-side" data-ad="left" aria-label="광고"><span>광고<br>160×600</span></aside>
+<div class="app">
+  <div class="top">
+    <div class="brand">오늘도 <span>당구</span></div>
+    <div class="meta" id="metaLine">4구 · 혼자하기</div>
+    <div class="spacer"></div>
+    <div class="netpill" id="netPill" hidden></div>
+    <button class="btn" id="btnHelp" type="button">조작법</button>
+    <button class="btn" id="btnRack" type="button">처음 배치</button>
+    <button class="btn" id="btnMenu" type="button">게임 설정</button>
+  </div>
+
+  <div class="score" id="score"></div>
+
+  <div class="game">
+    <div class="mside mleft" id="mLeft">
+      <div class="mlabel">힘</div>
+      <div class="pstrip" id="pStrip" aria-label="아래로 끌었다 놓으면 샷"><div class="pfill" id="pFill"></div><div class="pcue" id="pCue"></div></div>
+      <div class="mval" id="mPow">당기기</div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="table" tabindex="0" aria-label="당구대. 끌어서 조준"></canvas>
+      <div class="toast" id="toast"><b></b><span></span></div>
+      <canvas class="loupe" id="loupe" hidden aria-hidden="true"></canvas>
+      <button class="placebtn" id="placeBtn" type="button" hidden>여기에 놓기</button>
+      <div class="pg-hint" id="pgHint" data-pogl-ui="overlay" hidden></div>
+    </div>
+
+    <div class="rack">
+      <div class="ctl">
+        <div class="ctl-h"><span class="lbl">당점</span><span class="val" id="tipVal">중앙</span></div>
+        <div class="tip-row">
+          <canvas id="tipPad" width="248" height="248" aria-label="당점 선택"></canvas>
+          <div class="tip-help">
+            <div><b>위</b> 밀어치기 · <b>아래</b> 끌어치기</div>
+            <div><b>좌·우</b> 회전 (쿠션 후 꺾임)</div>
+            <div>원 하나 = 1팁</div>
+            <div><button class="btn" id="tipReset" type="button" style="padding:4px 10px;font-size:12px">중앙으로</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ctl">
+        <div class="ctl-h"><span class="lbl">두께</span><span class="val" id="thickVal">—</span></div>
+        <canvas id="thickView" width="560" height="200" aria-label="수구 뒤에서 본 두께"></canvas>
+        <div class="scale"><span>‹ 왼쪽 면</span><span>좌우로 밀어서 두께 조절</span><span>오른쪽 면 ›</span></div>
+      </div>
+
+      <div class="ctl">
+        <div class="ctl-h"><span class="lbl">힘</span><span class="val" id="powVal">45</span></div>
+        <div class="meter"><i id="powBar"></i></div>
+        <div class="hint">큐대를 잡고 뒤로 끌면 힘이 세지고, 놓으면 공이 나가요. 다시 공 쪽으로 밀어 0으로 두면 취소돼요.</div>
+        <div class="ctl-h"><span class="lbl">미세 조준</span><span class="val" id="angVal">0.0°</span></div>
+        <div class="fine">
+          <button type="button" data-rot="-1">‹‹ 1°</button>
+          <button type="button" data-rot="-0.1">‹ 0.1°</button>
+          <button type="button" data-rot="0.1">0.1° ›</button>
+          <button type="button" data-rot="1">1° ››</button>
+        </div>
+      </div>
+
+      <div class="ctl wide">
+        <div class="row">
+          <label class="toggle"><input type="checkbox" id="guideOn" checked> 안내선 (한 번 튕긴 뒤까지)</label>
+        </div>
+        <div class="plus-row" id="plusRow" hidden>
+          <button class="plus" id="plusBtn" type="button" aria-pressed="false"></button>
+          <span class="plus-help" id="plusHelp">이번 샷만 쿠션 한 번 더 보기</span>
+        </div>
+        <div class="keys">당구대 빈 곳을 끌면 조준, 큐대를 끌면 힘 · <kbd>←</kbd><kbd>→</kbd> 미세 조준 (<kbd>Shift</kbd> 1°) · <kbd>↑</kbd><kbd>↓</kbd> 힘 · <kbd>Space</kbd> 샷</div>
+      </div>
+    </div>
+    <div class="mside mright" id="mRight">
+      <button class="mtip" id="mTipBtn" type="button" aria-label="당점 바꾸기"><canvas id="mTip" width="248" height="248"></canvas></button>
+      <div class="mval" id="mTipVal">중앙</div>
+      <canvas id="mThick" width="560" height="320" aria-label="두께: 좌우로 밀어서 조절"></canvas>
+      <div class="mval" id="mThickVal">—</div>
+      <div class="mhint">‹ 밀어서 두께 ›</div>
+      <div class="wheel" id="wheel" aria-label="미세 조준 휠"></div>
+      <div class="mguides">
+        <button class="mguide" id="mGuide" type="button" aria-pressed="true">안내선</button>
+        <button class="plus mplus-btn" id="mPlus" type="button" aria-pressed="false" hidden></button>
+      </div>
+    </div>
+  </div>
+  <aside class="ad-slot ad-bottom" data-ad="bottom" aria-label="광고"><span>광고 728×90</span></aside>
+</div>
+<aside class="ad-slot ad-side" data-ad="right" aria-label="광고"><span>광고<br>160×600</span></aside>
+</div>
+
+<div class="modal pop" id="spinPop" hidden>
+  <div class="sheet spin-sheet">
+    <div class="ctl-h"><span class="lbl">당점</span><span class="val" id="bigTipVal">중앙</span></div>
+    <canvas id="tipPadBig" width="248" height="248" aria-label="당점 선택"></canvas>
+    <div class="tip-help" style="text-align:center"><div><b>위</b> 밀어치기 · <b>아래</b> 끌어치기 · <b>좌·우</b> 회전</div></div>
+    <button class="btn" id="bigTipReset" type="button">중앙으로</button>
+    <div class="pop-hint">바깥을 누르면 닫혀요</div>
+  </div>
+</div>
+
+<div class="modal pop" id="thickPop" hidden>
+  <div class="sheet spin-sheet">
+    <div class="ctl-h"><span class="lbl">두께</span><span class="val" id="bigThickVal">—</span></div>
+    <canvas id="thickBig" width="560" height="320" aria-label="두께: 좌우로 밀어서 조절"></canvas>
+    <div class="scale"><span>‹ 왼쪽 면</span><span>좌우로 밀기</span><span>오른쪽 면 ›</span></div>
+    <div class="fine">
+      <button type="button" data-th="-0.05">‹‹ 5%</button>
+      <button type="button" data-th="-0.01">‹ 1%</button>
+      <button type="button" data-th="0.01">1% ›</button>
+      <button type="button" data-th="0.05">5% ››</button>
+    </div>
+    <div class="fine fine-3">
+      <button type="button" data-set="-0.5">왼 1/2</button>
+      <button type="button" data-set="0">정면</button>
+      <button type="button" data-set="0.5">오른 1/2</button>
+    </div>
+    <div class="pop-hint">바깥을 누르면 닫혀요</div>
+  </div>
+</div>
+
+<div class="modal" id="rotateNote" hidden>
+  <div class="sheet" style="text-align:center"><h2 id="rotateMsg">휴대폰을 <span>가로로</span> 돌려 주세요</h2><div class="result">당구대를 크게 보면서 칠 수 있어요.</div></div>
+</div>
+
+<div class="modal" id="menu">
+  <div class="sheet">
+    <button class="sheet-x" id="menuClose" type="button" aria-label="닫고 하던 게임 계속하기" hidden>×</button>
+    <h2>어떤 게임을 <span>칠까요?</span></h2>
+    <div class="ctl">
+      <span class="lbl">플레이</span>
+      <div class="seg" id="segMode">
+        <button type="button" data-v="solo">혼자하기<small>목표까지 샷 수 기록</small></button>
+        <button type="button" data-v="duo">같이하기<small>한 기기에서 번갈아</small></button>
+        <button type="button" data-v="online">온라인<small>친구와 각자 기기로</small></button>
+      </div>
+    </div>
+    <div class="ctl" id="onlineBox" hidden>
+      <label class="lbl" for="nick">내 닉네임</label>
+      <input class="field" id="nick" maxlength="8" autocomplete="nickname" placeholder="8글자까지">
+      <div class="join-row">
+        <input class="field code" id="joinCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="방 코드" aria-label="방 코드">
+        <button class="btn" id="joinBtn" type="button">코드로 입장</button>
+      </div>
+      <button class="linkbtn" id="resumeBtn" type="button" hidden></button>
+      <div class="form-err" id="onlineErr" role="alert"></div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">종목</span>
+      <div class="seg" id="segGame">
+        <button type="button" data-v="4">4구<small>빨간 공 2개</small></button>
+        <button type="button" data-v="3">3구<small>쓰리쿠션</small></button>
+        <button type="button" data-v="8">포켓볼<small>8볼</small></button>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">목표 점수</span>
+      <div class="seg" id="segTarget">
+        <button type="button" data-v="5">5점</button>
+        <button type="button" data-v="10">10점</button>
+        <button type="button" data-v="20">20점</button>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">화면</span>
+      <div class="seg" id="segLayout">
+        <button type="button" data-v="auto">자동</button>
+        <button type="button" data-v="pc">PC</button>
+        <button type="button" data-v="phone">휴대폰<small>가로 화면</small></button>
+      </div>
+    </div>
+    <div class="ctl" id="winterRow" hidden>
+      <span class="lbl">겨울 장식</span>
+      <div class="seg" id="segWinter">
+        <button type="button" data-v="on">켜기<small>눈꽃·사탕 큐</small></button>
+        <button type="button" data-v="off">끄기</button>
+      </div>
+    </div>
+    <div class="rules" id="rules"></div>
+    <button class="shoot" id="start" type="button">시작</button>
+  </div>
+</div>
+
+<div class="modal" id="att" hidden>
+  <div class="sheet">
+    <h2>광고 안내</h2>
+    <div class="result">오늘도 당구는 무료로 운영하기 위해 몇 판에 한 번 경기가 끝날 때 광고를 보여 줘요. 안내선+를 다 쓴 뒤 원하면 광고를 보고 한 번 더 받을 수도 있어요. 다음 화면에서 허용하면 관심 있을 만한 광고가 나오고, 허용하지 않아도 게임은 똑같이 할 수 있어요.</div>
+    <button class="shoot" id="attOk" type="button">계속</button>
+  </div>
+</div>
+
+<div class="modal" id="lobby" hidden>
+  <div class="sheet">
+    <div class="tut-step" id="lobbyStep">온라인 같이하기</div>
+    <h2 id="lobbyTitle">상대를 <span>기다리는 중</span></h2>
+    <div class="codebox"><span class="lbl">방 코드</span><b id="lobbyCode">----</b><span class="meta" id="lobbyGame"></span><button class="btn lobby-copy" id="copyCode" type="button" hidden>코드 복사</button></div>
+    <div class="form-err" id="copyErr" role="alert"></div>
+    <div class="ctl" id="inviteCtl">
+      <span class="lbl">초대 링크</span>
+      <div class="join-row"><input class="field" id="lobbyLink" readonly aria-label="초대 링크"><button class="btn" id="copyLink" type="button">복사</button><button class="btn" id="shareLink" type="button" hidden>공유</button></div>
+    </div>
+    <div class="result" id="lobbyText">친구에게 링크나 방 코드를 보내 주세요. 친구가 들어오면 바로 시작해요.</div>
+    <div class="row">
+      <button class="btn" id="lobbyLeave" type="button">방 나가기</button>
+      <button class="shoot" id="lobbyClose" type="button" style="flex:1;font-size:18px;padding:10px" hidden>계속하기</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="tut" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="tutTitle">
+    <div class="tut-step" id="tutStep">1 / 5</div>
+    <h2 id="tutTitle">조준하기</h2>
+    <div class="tut-fig" id="tutFig"></div>
+    <div class="tut-body" id="tutBody"></div>
+    <div class="dots" id="tutDots"></div>
+    <div class="tut-nav">
+      <button class="linkbtn" id="tutSkip" type="button">건너뛰기</button>
+      <button class="btn" id="tutPrev" type="button">이전</button>
+      <button class="shoot" id="tutNext" type="button">다음</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="over" hidden>
+  <div class="sheet">
+    <h2 id="overTitle">경기 종료</h2>
+    <div class="result" id="overText"></div>
+    <aside class="ad-slot ad-box" data-ad="result" aria-label="광고"><span>광고 300×250</span></aside>
+    <div class="row">
+      <button class="shoot" id="again" type="button" style="flex:1">다시 하기</button>
+      <button class="btn" id="overMenu" type="button">게임 설정</button>
+    </div>
+  </div>
+</div>
+
+<script>
+//PHYS-START
+// 단위: 테이블 긴 쪽 1000 = 2540mm (중대). 공 지름 61.5mm → 반지름 12.1
+const W = 1000, H = 500, RAIL = 52;
+// 공 반지름: 캐롬 61.5mm, 포켓볼 57.15mm (포켓볼 대대 2540mm 기준)
+const R_CAROM = 12.1, R_POOL = 11.25;
+let R = R_CAROM;
+let POOL = false;              // 포켓볼이면 구멍이 6개 있다
+/* 포켓: 모서리 4개, 긴 쿠션 가운데 2개. 구멍 입구 근처에는 쿠션이 없다 */
+const CORNER_MOUTH = () => 2.2 * R, SIDE_MOUTH = () => 1.9 * R;
+function pocketList() {
+  const c = 0.45 * R, sd = 0.9 * R;
+  return [[-c, -c], [W / 2, -sd], [W + c, -c], [-c, H + c], [W / 2, H + sd], [W + c, H + c]];
+}
+function railOpen(axis, pos) {
+  // axis 'x': 왼·오른 쿠션(위치는 y), 'y': 위·아래 쿠션(위치는 x)
+  if (!POOL) return false;
+  const cm = CORNER_MOUTH();
+  if (axis === 'x') return pos < cm || pos > H - cm;
+  return pos < cm || pos > W - cm || Math.abs(pos - W / 2) < SIDE_MOUTH();
+}
+const DT = 1 / 600;            // 물리 스텝(초)
+const MU_S = 760;              // 미끄러짐 감속
+const MU_R = 62;               // 구름 감속
+const E_BALL = 0.95, E_CUSH = 0.78;
+const C_ENG = 0.30;            // 회전(좌우 당점)이 쿠션에서 만드는 꺾임
+const SPIN_DECAY = 0.9;
+const VMAX = 2600;
+const GUIDE_LEN = 280;         // 튕긴 뒤 안내선 최대 길이
+
+function mkBall(id, kind, x, y, n) { return { id, kind, x, y, n: n || 0, in: false, vx: 0, vy: 0, wx: 0, wy: 0, s: 0 }; }
+
+// hx: -1(왼쪽)~1(오른쪽), hy: -1(아래, 끌기)~1(위, 밀기)
+function strike(b, dx, dy, speed, hx, hy) {
+  b.vx = dx * speed; b.vy = dy * speed;
+  const k = 1.25 * hy;                 // 당점 높이 → 구름 회전
+  b.wx = dx * speed * k; b.wy = dy * speed * k;
+  b.s = hx * speed * 0.9;              // 좌우 회전 (오른쪽 +)
+}
+
+function isStopped(b) { return b.vx === 0 && b.vy === 0 && b.wx === 0 && b.wy === 0; }
+
+function cushion(b, nx, ny) {
+  const tx = -ny, ty = nx;
+  const vn = b.vx * nx + b.vy * ny, vt = b.vx * tx + b.vy * ty;
+  const wn = b.wx * nx + b.wy * ny, wt = b.wx * tx + b.wy * ty;
+  const vn2 = -E_CUSH * vn, vt2 = vt * 0.97 + C_ENG * b.s;
+  b.s *= 0.55;
+  b.vx = vn2 * nx + vt2 * tx; b.vy = vn2 * ny + vt2 * ty;
+  const wn2 = -0.3 * wn;
+  b.wx = wn2 * nx + wt * tx; b.wy = wn2 * ny + wt * ty;
+}
+
+function step(balls, dt, ev) {
+  for (const b of balls) {
+    if (b.in || isStopped(b)) continue;
+    const sx = b.vx - b.wx, sy = b.vy - b.wy, sl = Math.hypot(sx, sy);
+    if (sl > 1e-3) {
+      const a = MU_S * dt;
+      if (3.5 * a >= sl) {
+        const vx = (5 * b.vx + 2 * b.wx) / 7, vy = (5 * b.vy + 2 * b.wy) / 7;
+        b.vx = b.wx = vx; b.vy = b.wy = vy;
+      } else {
+        const ux = sx / sl, uy = sy / sl;
+        b.vx -= a * ux; b.vy -= a * uy;
+        b.wx += 2.5 * a * ux; b.wy += 2.5 * a * uy;
+      }
+    } else {
+      const sp = Math.hypot(b.vx, b.vy), d = MU_R * dt;
+      if (sp <= d) { b.vx = b.vy = b.wx = b.wy = 0; b.s = 0; }
+      else { const f = (sp - d) / sp; b.vx *= f; b.vy *= f; b.wx = b.vx; b.wy = b.vy; }
+    }
+    b.s *= Math.exp(-SPIN_DECAY * dt);
+    if (Math.hypot(b.vx, b.vy) < 1.5 && Math.hypot(b.vx - b.wx, b.vy - b.wy) < 1.5) { b.vx = b.vy = b.wx = b.wy = 0; b.s = 0; }
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.x < R && b.vx < 0 && !railOpen('x', b.y)) { b.x = 2 * R - b.x; cushion(b, -1, 0); ev.push({ t: 'c', id: b.id }); }
+    else if (b.x > W - R && b.vx > 0 && !railOpen('x', b.y)) { b.x = 2 * (W - R) - b.x; cushion(b, 1, 0); ev.push({ t: 'c', id: b.id }); }
+    if (b.y < R && b.vy < 0 && !railOpen('y', b.x)) { b.y = 2 * R - b.y; cushion(b, 0, -1); ev.push({ t: 'c', id: b.id }); }
+    else if (b.y > H - R && b.vy > 0 && !railOpen('y', b.x)) { b.y = 2 * (H - R) - b.y; cushion(b, 0, 1); ev.push({ t: 'c', id: b.id }); }
+    if (POOL) {
+      // 구멍 입구를 지나 쿠션 선 밖으로 나가거나 구멍 가운데에 가까우면 들어간다
+      const out = R * 0.3;
+      let sunk = b.x < -out || b.x > W + out || b.y < -out || b.y > H + out;
+      if (!sunk) for (const q of pocketList()) if (Math.hypot(b.x - q[0], b.y - q[1]) < 1.55 * R) { sunk = true; break; }
+      if (sunk) { b.in = true; b.vx = b.vy = b.wx = b.wy = 0; b.s = 0; ev.push({ t: 'p', id: b.id }); }
+    }
+  }
+  for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+    const a = balls[i], b = balls[j];
+    if (a.in || b.in) continue;
+    let dx = b.x - a.x, dy = b.y - a.y; const d = Math.hypot(dx, dy);
+    if (d >= 2 * R || d === 0) continue;
+    const nx = dx / d, ny = dy / d;
+    const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+    if (rel > 0) {
+      const jj = rel * (1 + E_BALL) / 2;
+      a.vx -= jj * nx; a.vy -= jj * ny; b.vx += jj * nx; b.vy += jj * ny;
+      ev.push({ t: 'b', a: a.id, b: b.id });
+    }
+    const push = (2 * R - d) / 2 + 0.01;
+    a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+  }
+}
+
+function touches(e, id) { return e.t === 'c' || e.t === 'p' ? e.id === id : (e.a === id || e.b === id); }
+
+// 안내선: 실제 물리를 복제해서 돌리고, 수구가 처음 부딪힌 뒤 각 공의 다음 충돌 전까지만 기록
+function simulateGuide(balls, cueId, dx, dy, speed, hx, hy, extra) {
+  extra = extra || 0; // 안내선+: 수구가 몇 번 더 튕기는 것까지 볼지
+  const sim = balls.map(b => ({ ...b }));
+  const c = sim.find(b => b.id === cueId);
+  strike(c, dx, dy, speed, hx, hy);
+  const pre = [[c.x, c.y]]; const tracks = []; let ghost = null; let phase = 0;
+  for (let i = 0; i < 6000; i++) {
+    const ev = []; step(sim, DT, ev);
+    if (phase === 0) {
+      const e = ev.find(e => touches(e, c.id));
+      if (e) {
+        pre.push([c.x, c.y]);
+        ghost = { x: c.x, y: c.y, kind: e.t };
+        tracks.push({ b: c, pts: [[c.x, c.y]], len: 0, done: false, hits: 0, seg: 0, split: 0, max: 1 + extra });
+        if (e.t === 'b') {
+          const o = sim.find(b => b.id === (e.a === c.id ? e.b : e.a));
+          tracks.push({ b: o, pts: [[o.x, o.y]], len: 0, done: false, hits: 0, seg: 0, split: 0, max: 1 });
+        }
+        phase = 1; continue;
+      }
+      if (isStopped(c)) { pre.push([c.x, c.y]); break; }
+    } else {
+      for (const t of tracks) {
+        if (t.done) continue;
+        const hit = ev.some(e => touches(e, t.b.id));
+        const last = t.pts[t.pts.length - 1];
+        const d = Math.hypot(t.b.x - last[0], t.b.y - last[1]);
+        if (d > 3 || hit) { t.len += d; t.seg += d; t.pts.push([t.b.x, t.b.y]); }
+        if (hit) { t.hits++; t.seg = 0; }
+        const normalEnd = t.hits >= 1 || t.len > GUIDE_LEN; // 보통 안내선은 여기까지
+        if (t.max > 1) {
+          // 안내선+: 다음 쿠션(또는 공)에서 한 번 더 튕긴 뒤 방향까지
+          if (!t.split && normalEnd) t.split = t.pts.length - 1;
+          if (t.hits >= 2 || (t.hits >= 1 && t.seg > GUIDE_LEN) || t.len > 2400 || isStopped(t.b)) t.done = true;
+        } else if (normalEnd || isStopped(t.b)) t.done = true;
+      }
+      if (tracks.every(t => t.done)) break;
+    }
+  }
+  return { pre, ghost, plus: extra > 0, tracks: tracks.map(t => ({ id: t.b.id, kind: t.b.kind, cue: t.b.id === cueId, pts: t.pts, split: t.split })) };
+}
+//PHYS-END
+
+/* ---------- 게임 상태 ---------- */
+const COLORS = { white: '#f3efe3', yellow: '#efbf2c', red: '#cc2f29' };
+const NAMES = { white: '흰 공', yellow: '노란 공', red: '빨간 공' };
+/* 포켓볼 공 색 (1~8 단색, 9~15 줄무늬는 n-8과 같은 색) */
+const POOL_COLORS = { 1: '#f2c12e', 2: '#2556c4', 3: '#d23a2c', 4: '#6b3fa0', 5: '#f07c22', 6: '#1f8a4c', 7: '#8a2b2b', 8: '#1b1b1b' };
+function ballColor(b) { return b.kind === 'pool' ? POOL_COLORS[b.n > 8 ? b.n - 8 : b.n] : COLORS[b.kind]; }
+function ballName(b) { return b.kind === 'pool' ? `${b.n}번 공` : NAMES[b.kind]; }
+function groupOf(b) { return b.kind !== 'pool' ? null : b.n === 8 ? 'eight' : b.n < 8 ? 'solid' : 'stripe'; }
+const GROUP_NAME = { solid: '솔리드(1~7)', stripe: '스트라이프(9~15)' };
+function gameLabel(g) { return g === '4' ? '4구' : g === '3' ? '3구 (쓰리쿠션)' : '포켓볼 (8볼)'; }
+/* 포켓볼 진행 상태: 각 자리의 공 무리, 프리볼(흰 공 놓기), 브레이크 했는지, 놓는 곳 제한(브레이크 전) */
+let pool = { groups: [null, null], bih: true, broke: false, kitchen: true };
+const KITCHEN_X = 250;
+let cfg = { mode: 'solo', game: '4', target: 10, layout: 'auto', winter: 'on' };
+let isM = false;
+const CONFIG = window.DANGGU_CONFIG || {};
+/** Pogl(pogl.com)에 올리는 빌드 (tool/make_pogl_build.py가 켠다). 기존 웹·앱에서는 늘 false. */
+const POGL = CONFIG.POGL === true;
+let isP = false; // Pogl 휴대폰 세로: 당구대를 90° 세워서 그린다
+const ADS_ON = !!CONFIG.ADSENSE_CLIENT; // 애드센스 설정 전에는 광고 자리를 숨김
+let balls = [], players = [], cur = 0, phase = 'menu';
+let aim = { ang: 0, power: 45, hx: 0, hy: 0, target: null, thick: 0, pulling: false };
+const PULL_MAX = 200;
+let guide = null, guideDirty = true, guideOn = true;
+let shotLog = null, stroke = null;
+
+const $ = id => document.getElementById(id);
+const ball = id => balls.find(b => b.id === id);
+const cueBall = () => ball(players[cur].ball);
+let net = null; // 온라인 같이하기 연결 (아래 '온라인' 부분)
+/** 지금 내가 조작할 수 있는지. 온라인이면 내 차례이고 공이 멈춰 있을 때만. */
+function myTurnOnline() {
+  if (!net) return true;
+  const s = net.state;
+  return !!s && s.phase === 'playing' && s.cur === net.seat && !s.pending && net.ready;
+}
+function canAct() { return phase === 'aim' && myTurnOnline(); }
+/** 포켓볼 프리볼: 흰 공을 놓는 단계 */
+function canPlace() { return phase === 'place' && myTurnOnline(); }
+
+function setGeometry() { POOL = cfg.game === '8'; R = POOL ? R_POOL : R_CAROM; }
+function rackPool() {
+  const rows = [[1], [9, 2], [10, 8, 3], [11, 4, 12, 5], [6, 13, 7, 14, 15]];
+  const d = 2 * R + 0.05;
+  balls = [mkBall('C', 'white', KITCHEN_X, H / 2)];
+  rows.forEach((row, i) => row.forEach((num, j) => {
+    balls.push(mkBall('B' + num, 'pool', 750 + i * d * Math.sqrt(3) / 2, H / 2 + (j - (row.length - 1) / 2) * d, num));
+  }));
+}
+function rack() {
+  setGeometry();
+  if (POOL) { rackPool(); pool = { groups: [null, null], bih: true, broke: false, kitchen: true }; return; }
+  if (cfg.game === '4') balls = [mkBall('W', 'white', 180, 330), mkBall('Y', 'yellow', 180, 170), mkBall('R1', 'red', 290, 250), mkBall('R2', 'red', 750, 250)];
+  else balls = [mkBall('W', 'white', 250, 325), mkBall('Y', 'yellow', 250, 250), mkBall('R1', 'red', 750, 250)];
+}
+
+function newGame() {
+  rack();
+  const mk = (name, ballId, oppId) => ({ name, ball: ballId, opp: oppId, score: 0, run: 0, high: 0, shots: 0, itemUsed: 0, itemBonus: false });
+  if (POOL) players = cfg.mode === 'solo' ? [mk('나', 'C')] : [mk('플레이어 1', 'C'), mk('플레이어 2', 'C')];
+  else players = cfg.mode === 'solo' ? [mk('나', 'W', 'Y')] : [mk('플레이어 1', 'W', 'Y'), mk('플레이어 2', 'Y', 'W')];
+  cur = 0; phase = POOL ? 'place' : 'aim';
+  $('metaLine').textContent = `${gameLabel(cfg.game)} · ${cfg.mode === 'solo' ? '혼자하기' : '같이하기'}${POOL ? '' : ` · 목표 ${cfg.target}점`}`;
+  autoAim(); renderScore(); syncUI();
+  if (POOL) toast('브레이크', `흰 공을 ${view.rot ? '아래쪽' : '왼쪽'} 선 안에 놓고 치세요`, '');
+}
+
+function objectIds() { return balls.filter(b => b.id !== players[cur].ball && !b.in).map(b => b.id); }
+function validTargets() {
+  if (POOL) {
+    const g = cfg.mode === 'solo' ? null : pool.groups[cur];
+    const live = balls.filter(b => b.kind === 'pool' && !b.in);
+    const mine = live.filter(b => (g ? groupOf(b) === g : b.n !== 8));
+    return (mine.length ? mine : live).map(b => b.id);
+  }
+  return cfg.game === '4' ? balls.filter(b => b.kind === 'red').map(b => b.id) : objectIds();
+}
+
+/** 새 차례의 기본 조준: 가까운 공 정면, 당점은 늘 중앙 (이전 샷의 당점을 이어 쓰지 않는다) */
+function autoAim() {
+  aim.hx = 0; aim.hy = 0; plusArmed = false;
+  const c = cueBall(); let best = null, bd = 1e9;
+  for (const id of validTargets()) { const o = ball(id); const d = Math.hypot(o.x - c.x, o.y - c.y); if (d < bd) { bd = d; best = id; } }
+  aim.target = best; aim.thick = 0; applyThickness();
+}
+
+/* 두께 → 방향 */
+function applyThickness() {
+  const c = cueBall(), o = ball(aim.target); if (!o) return;
+  const Dx = o.x - c.x, Dy = o.y - c.y, L = Math.hypot(Dx, Dy);
+  const perp = -aim.thick * 2 * R;                     // cross(d, D)
+  const a = Math.atan2(Dy, Dx) - Math.asin(Math.max(-0.999, Math.min(0.999, perp / L)));
+  aim.ang = a; guideDirty = true; syncUI();
+}
+
+/* 방향 → 처음 맞는 공과 두께 */
+function rayInfo() {
+  const c = cueBall(); const dx = Math.cos(aim.ang), dy = Math.sin(aim.ang);
+  let best = null;
+  for (const o of balls) {
+    if (o === c || o.in) continue;
+    const Dx = o.x - c.x, Dy = o.y - c.y; const proj = Dx * dx + Dy * dy; if (proj <= 0) continue;
+    const perp = dx * Dy - dy * Dx; if (Math.abs(perp) >= 2 * R) continue;
+    const dist = proj - Math.sqrt(4 * R * R - perp * perp);
+    if (!best || dist < best.dist) best = { id: o.id, perp, dist };
+  }
+  let wall = Infinity;
+  if (dx > 0) wall = Math.min(wall, (W - R - c.x) / dx); if (dx < 0) wall = Math.min(wall, (R - c.x) / dx);
+  if (dy > 0) wall = Math.min(wall, (H - R - c.y) / dy); if (dy < 0) wall = Math.min(wall, (R - c.y) / dy);
+  if (best && best.dist <= wall) return best;
+  return null;
+}
+
+function fracLabel(f) {
+  const opts = [[1, '풀(1)'], [7 / 8, '7/8'], [3 / 4, '3/4'], [5 / 8, '5/8'], [1 / 2, '1/2'], [3 / 8, '3/8'], [1 / 4, '1/4'], [1 / 8, '1/8'], [0.03, '스치기']];
+  let b = opts[0]; for (const o of opts) if (Math.abs(o[0] - f) < Math.abs(b[0] - f)) b = o; return b[1];
+}
+
+function syncUI() {
+  const info = phase === 'aim' && players.length ? rayInfo() : null;
+  if (info) {
+    aim.target = info.id; aim.thick = -info.perp / (2 * R);
+    const f = 1 - Math.abs(aim.thick);
+    const side = Math.abs(aim.thick) < 0.02 ? '정면' : (aim.thick < 0 ? '왼쪽 면' : '오른쪽 면');
+    $('thickVal').textContent = `${ballName(ball(info.id))} · ${side} ${fracLabel(f)} (${Math.round(f * 100)}%)`;
+  } else $('thickVal').textContent = '쿠션 먼저';
+  thickInfo = info;
+  if (info) {
+    const f = 1 - Math.abs(aim.thick);
+    $('mThickVal').textContent = Math.abs(aim.thick) < 0.02 ? `정면 ${fracLabel(f)}` : `${aim.thick < 0 ? '왼' : '오른'} ${fracLabel(f)}`;
+  } else $('mThickVal').textContent = '쿠션 먼저';
+  $('bigThickVal').textContent = $('thickVal').textContent;
+  $('pFill').style.height = (aim.pulling ? aim.power : 0) + '%';
+  $('pCue').style.transform = `translateY(${(aim.pulling ? aim.power : 0) / 100 * strip.clientHeight * 0.35}px)`;
+  $('mPow').textContent = aim.pulling ? aim.power : '당기기';
+  $('powVal').textContent = aim.power;
+  $('powBar').style.width = aim.power + '%';
+  let deg = ((aim.ang * 180 / Math.PI) % 360 + 360) % 360; $('angVal').textContent = deg.toFixed(1) + '°';
+  const tv = (v) => (Math.round(Math.abs(v) * 30) / 10).toFixed(1).replace(/\.0$/, '');
+  const parts = [];
+  if (Math.abs(aim.hy) > 0.03) parts.push(`${aim.hy > 0 ? '상단' : '하단'} ${tv(aim.hy)}팁`);
+  if (Math.abs(aim.hx) > 0.03) parts.push(`${aim.hx > 0 ? '오른쪽' : '왼쪽'} ${tv(aim.hx)}팁`);
+  const tipText = parts.length ? parts.join(' · ') : '중앙';
+  $('tipVal').textContent = tipText; $('bigTipVal').textContent = tipText;
+  $('mTipVal').textContent = parts.length ? parts.map(t => t.replace('오른쪽', '우').replace('왼쪽', '좌').replace('상단', '상').replace('하단', '하')).join(' ') : '중앙';
+  drawPad(); drawThick(); paintItems();
+  $('placeBtn').hidden = !canPlace();
+}
+
+function renderScore() {
+  const box = $('score'); box.innerHTML = '';
+  if (POOL) return renderPoolScore(box);
+  players.forEach((p, i) => {
+    const on = i === cur && cfg.mode !== 'solo';
+    const el = document.createElement('div'); el.className = 'pcard' + (on ? ' on' : '');
+    const kind = ball(p.ball).kind;
+    el.innerHTML = `<span class="pdot" style="background:${COLORS[kind]}"></span>
+      <div><div class="pname">${esc(p.name)}${net && i === net.seat ? ' (나)' : ''}${itemBadge(i)} ${on ? '<span class="turn-tag">차례</span>' : ''} ${p.off ? '<span class="conn-off">연결 끊김</span>' : ''}</div>
+      <div class="psub">${NAMES[kind]} · 샷 ${p.shots} · 하이런 ${p.high}</div></div>
+      <div class="pts">${p.score}<small>/ ${cfg.target}</small></div>`;
+    box.appendChild(el);
+  });
+}
+
+function poolScores() {
+  players.forEach((p, i) => {
+    const g = cfg.mode === 'solo' ? null : pool.groups[i];
+    p.score = cfg.mode !== 'solo' && !g ? 0 : balls.filter(b => b.kind === 'pool' && b.in && (g ? groupOf(b) === g : true)).length;
+  });
+}
+function renderPoolScore(box) {
+  players.forEach((p, i) => {
+    const on = i === cur && cfg.mode !== 'solo';
+    const g = cfg.mode === 'solo' ? null : pool.groups[i];
+    const dot = g === 'solid' ? POOL_COLORS[1] : g === 'stripe' ? `linear-gradient(#f3efe3 0 30%, ${POOL_COLORS[2]} 30% 70%, #f3efe3 70%)` : COLORS.white;
+    const of = cfg.mode === 'solo' ? 15 : 7;
+    const el = document.createElement('div'); el.className = 'pcard' + (on ? ' on' : '');
+    el.innerHTML = `<span class="pdot" style="background:${dot}"></span>
+      <div><div class="pname">${esc(p.name)}${net && i === net.seat ? ' (나)' : ''}${itemBadge(i)} ${on ? '<span class="turn-tag">차례</span>' : ''} ${p.off ? '<span class="conn-off">연결 끊김</span>' : ''}</div>
+      <div class="psub">${cfg.mode === 'solo' ? '15개 모두 넣기' : g ? GROUP_NAME[g] : '오픈 (아직 안 정해짐)'} · 샷 ${p.shots}</div></div>
+      <div class="pts">${Math.min(p.score, of)}<small>/ ${of}</small></div>`;
+    box.appendChild(el);
+  });
+}
+
+/* ---------- 샷 ---------- */
+function speed() { return VMAX * aim.power / 100; }
+
+function shoot() {
+  if (!canAct()) return;
+  hideLoupe(0); hidePoglHint();
+  const plus = plusArmed && itemsAllowed() && itemLeft(cur) > 0;
+  if (plus) { players[cur].itemUsed++; track('item_use', players[cur].itemUsed); }
+  if (net) { const c = cueBall(); net.myShot = net.state.seq + 1; netSend({ type: 'shot', ang: aim.ang, power: aim.power, hx: aim.hx, hy: aim.hy, ...(plus ? { plus: true } : {}), ...(POOL ? { cx: c.x, cy: c.y } : {}) }); }
+  phase = 'stroke'; syncUI();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  stroke = { t0: performance.now(), dur: reduce ? 0 : 140 };
+}
+
+function release() {
+  appHaptic('shot');
+  const c = cueBall();
+  strike(c, Math.cos(aim.ang), Math.sin(aim.ang), speed(), aim.hx, aim.hy);
+  shotLog = { cue: c.id, hits: [], cush: 0, potted: [] };
+  players[cur].shots++;
+  phase = 'moving'; stroke = null; guide = null;
+}
+
+function logEvents(ev) {
+  for (const e of ev) {
+    if (e.t === 'c' && e.id === shotLog.cue) shotLog.cush++;
+    if (e.t === 'p') { shotLog.potted.push(e.id); const b = ball(e.id); (shotLog.pottedAt = shotLog.pottedAt || []).push({ id: e.id, x: b.x, y: b.y }); }
+    if (e.t === 'b' && (e.a === shotLog.cue || e.b === shotLog.cue)) {
+      const other = e.a === shotLog.cue ? e.b : e.a;
+      // 맞은 자리(두 공 사이)도 적어 둔다: 득점 이펙트 위치
+      const ca = ball(shotLog.cue), ob = ball(other);
+      if (!shotLog.hits.some(h => h.id === other)) shotLog.hits.push({ id: other, cush: shotLog.cush, x: (ca.x + ob.x) / 2, y: (ca.y + ob.y) / 2 });
+    }
+  }
+}
+
+/* ---------- 8볼 규칙 ---------- */
+function freeSpot(x, y) {
+  // 다른 공과 겹치지 않는 가까운 자리
+  for (let r = 0; r < 300; r += 4) for (let a = 0; a < 6.28; a += 0.5) {
+    const px_ = x + Math.cos(a) * r, py_ = y + Math.sin(a) * r;
+    if (px_ < R || px_ > W - R || py_ < R || py_ > H - R) continue;
+    if (balls.every(b => b.in || Math.hypot(b.x - px_, b.y - py_) > 2 * R + 0.5)) return [px_, py_];
+    if (r === 0) break;
+  }
+  return [x, y];
+}
+function evaluatePool() {
+  const L = shotLog, p = players[cur], solo = cfg.mode === 'solo';
+  const g = solo ? null : pool.groups[cur];
+  const first = L.hits[0] ? ball(L.hits[0].id) : null;
+  const potted = L.potted.map(ball);
+  const scratch = potted.some(b => b.kind === 'white');
+  const objs = potted.filter(b => b.kind === 'pool');
+  const eightIn = objs.some(b => b.n === 8);
+  const isBreak = !pool.broke;
+  const mineLeftBefore = balls.filter(b => b.kind === 'pool' && b.n !== 8 && (g ? groupOf(b) === g : true) && (!b.in || objs.includes(b))).length;
+  const cleared = (g || solo) ? mineLeftBefore === 0 : false;
+  let foul = null;
+  if (!first) foul = '아무 공도 맞히지 못했어요';
+  else if (!isBreak) {
+    if (first.n === 8 && !cleared) foul = '8번 공을 먼저 맞혔어요';
+    else if (g && !cleared && groupOf(first) !== g) foul = `내 공(${g === 'solid' ? '솔리드' : '스트라이프'})을 먼저 맞혀야 해요`;
+  }
+  if (!foul && scratch) foul = '흰 공이 들어갔어요';
+  if (scratch && !foul) foul = '흰 공이 들어갔어요';
+  if (scratch && foul !== '흰 공이 들어갔어요') foul += ' · 흰 공도 들어갔어요';
+
+  let winner = null, lost = false, msg, sub, tone, keep = false;
+  if (eightIn && isBreak) {
+    // 브레이크에 8번이 들어가면 제자리에 다시 놓는다
+    const e = ball('B8'); e.in = false; [e.x, e.y] = freeSpot(750, H / 2);
+  } else if (eightIn) {
+    if (foul || !cleared) { lost = true; winner = solo ? null : 1 - cur; }
+    else winner = cur;
+  }
+  pool.broke = true;
+  if (!solo && !g && !isBreak && !foul && winner === null && !lost) {
+    const firstObj = objs.find(b => b.n !== 8);
+    if (firstObj) { pool.groups[cur] = groupOf(firstObj); pool.groups[1 - cur] = groupOf(firstObj) === 'solid' ? 'stripe' : 'solid'; }
+  }
+  const g2 = solo ? null : pool.groups[cur];
+  const mine = objs.filter(b => b.n !== 8 && (g2 ? groupOf(b) === g2 : true));
+  if (winner === null && !lost) {
+    if (foul) { msg = '파울'; sub = foul + (solo ? ' · 흰 공을 놓고 치세요' : ' · 상대 프리볼'); tone = 'bad'; }
+    else if (isBreak && objs.length) { keep = true; msg = '브레이크 성공'; sub = `${objs.length}개 들어갔어요`; tone = 'good'; }
+    else if (mine.length) { keep = true; msg = '넣었어요'; sub = mine.map(b => b.n).join(', ') + '번' + (g2 && !g ? ` · ${GROUP_NAME[g2]} 확정` : ''); tone = 'good'; }
+    else { msg = '실패'; sub = objs.length ? `${objs.map(b => b.n).join(', ')}번은 상대 공이에요` : '넣은 공이 없어요'; tone = 'bad'; }
+  }
+  if (scratch) { const c = ball('C'); c.in = false; [c.x, c.y] = freeSpot(KITCHEN_X, H / 2); }
+  pool.bih = !!foul; pool.kitchen = false;
+  if (keep) { p.run += mine.length || objs.length; p.high = Math.max(p.high, p.run); celebrate(L, p.run); } else p.run = 0;
+  if (eightIn && winner !== null && !lost) celebrate(L, 9);
+  poolScores();
+  if (winner === null && !lost && !keep && !solo) cur = 1 - cur;
+  const over = winner !== null || lost;
+  if (over) {
+    if (lost && solo) { msg = '8번 공이 일찍 들어갔어요'; sub = '다른 공을 다 넣은 뒤에 8번을 넣어야 해요'; tone = 'bad'; }
+    else if (lost) { msg = '패배'; sub = foul ? `8번을 넣으며 파울 (${foul})` : '내 공을 다 넣기 전에 8번이 들어갔어요'; tone = 'bad'; }
+    else { msg = '8번 공 성공'; sub = '승리!'; tone = 'good'; }
+  }
+  if (net) sendResult(msg, sub, tone, { cur: over ? (winner ?? cur) : cur, winner: over ? winner ?? 1 - net.seat : null });
+  if (over) {
+    if (winner !== null) cur = winner;
+    renderScore(); toast(msg, sub, tone);
+    return gameOver(lost && solo ? 'lost' : null, msg, sub);
+  }
+  if (!solo && !keep) sub += net ? (cur === net.seat ? ' · 내 차례' : ` · ${players[cur].name} 차례`) : ` · ${players[cur].name} 차례`;
+  toast(msg, sub, tone);
+  phase = pool.bih && myTurnOnline() ? 'place' : 'aim';
+  renderScore(); autoAim(); if (net) netStatus();
+}
+
+function evaluate() {
+  if (POOL) return evaluatePool();
+  const p = players[cur]; const L = shotLog; let scored = false, msg, sub, tone;
+  const hitNames = L.hits.map(h => NAMES[ball(h.id).kind]);
+  if (cfg.game === '4') {
+    const reds = balls.filter(b => b.kind === 'red').map(b => b.id);
+    const foul = L.hits.some(h => h.id === p.opp);
+    const both = reds.every(r => L.hits.some(h => h.id === r));
+    if (foul) { p.score = Math.max(0, p.score - 1); msg = '파울 −1'; sub = `${NAMES[ball(p.opp).kind]}을 맞혔어요`; tone = 'bad'; }
+    else if (both) { scored = true; msg = '득점 +1'; sub = `빨간 공 2개 · 쿠션 ${L.cush}`; tone = 'good'; }
+    else if (!L.hits.length) { msg = '실패'; sub = '아무 공도 맞히지 못했어요'; tone = 'bad'; }
+    else { msg = '실패'; sub = '빨간 공 1개만 맞혔어요'; tone = 'bad'; }
+  } else {
+    if (L.hits.length >= 2) {
+      const c2 = L.hits[1].cush;
+      if (c2 >= 3) { scored = true; msg = '득점 +1'; sub = `두 번째 공 전 쿠션 ${c2}번`; tone = 'good'; }
+      else { msg = '실패'; sub = `두 번째 공 전 쿠션 ${c2}번 (3번 필요)`; tone = 'bad'; }
+    } else { msg = '실패'; sub = L.hits.length ? `${hitNames[0]}만 맞혔어요` : '아무 공도 맞히지 못했어요'; tone = 'bad'; }
+  }
+  if (scored) { p.score++; p.run++; p.high = Math.max(p.high, p.run); celebrate(L, p.run); } else p.run = 0;
+
+  if (net) sendResult(msg, sub, tone);
+  if (p.score >= cfg.target) { renderScore(); return gameOver(); }
+  if (!scored && cfg.mode !== 'solo') { cur = 1 - cur; sub += net ? (cur === net.seat ? ' · 내 차례' : ` · ${players[cur].name} 차례`) : ` · ${players[cur].name} 차례`; }
+  toast(msg, sub, tone);
+  phase = 'aim'; renderScore(); autoAim(); if (net) netStatus();
+}
+
+function gameOver(kind, msg, sub) {
+  phase = 'over';
+  const p = players[cur];
+  if (net) return onlineOver();
+  $('again').disabled = false; $('again').textContent = '다시 하기'; $('overMenu').textContent = '게임 설정';
+  if (POOL && cfg.mode === 'solo') {
+    if (kind === 'lost') { $('overTitle').innerHTML = '아쉽게 <span>실패</span>'; $('overText').innerHTML = `${esc(sub || '')}<br>${p.score}개를 넣었어요 (샷 ${p.shots}).`; }
+    else { $('overTitle').innerHTML = '15개 <span>모두 넣었어요</span>'; $('overText').innerHTML = `<b>${p.shots}번</b>의 샷으로 끝냈어요. 연속 최고 <b>${p.high}</b>개.`; }
+  } else if (POOL) {
+    $('overTitle').innerHTML = `${esc(p.name)} <span>승리</span>`;
+    $('overText').innerHTML = (sub ? esc(sub) + '<br>' : '') + players.map((q, i) => `${esc(q.name)} <b>${q.score}개</b> ${pool.groups[i] ? GROUP_NAME[pool.groups[i]] : ''} (샷 ${q.shots})`).join('<br>');
+  } else if (cfg.mode === 'solo') {
+    $('overTitle').innerHTML = `${cfg.target}점 <span>달성</span>`;
+    $('overText').innerHTML = `<b>${p.shots}번</b>의 샷으로 ${cfg.target}점을 쳤어요. 하이런 <b>${p.high}</b>.`;
+  } else {
+    $('overTitle').innerHTML = `${esc(p.name)} <span>승리</span>`;
+    $('overText').innerHTML = players.map(q => `${esc(q.name)} <b>${q.score}점</b> (샷 ${q.shots}, 하이런 ${q.high})`).join('<br>');
+  }
+  $('over').hidden = false; syncUI(); const endKey = 'local-' + (TRACK.gameT0 || Date.now()); gameEndTrack(endKey); appGameOverAd(endKey); // 판마다 다른 키 (같은 키면 두 번째 판부터 광고 판수를 세지 않았음)
+}
+
+let toastTimer;
+function toast(msg, sub, tone) {
+  if (tone === 'good') appHaptic('good');
+  const t = $('toast'); t.className = 'toast show ' + (tone || '');
+  t.querySelector('b').textContent = msg; t.querySelector('span').textContent = sub || '';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ---------- 그리기 ---------- */
+const cv = $('table'); let ctx = cv.getContext('2d'); const mainCtx = ctx; let pxScale = 1;
+let view = { s: 1, rot: false, dpr: 1, w: 0, h: 0 };
+const TW = W + 2 * RAIL, TH = H + 2 * RAIL;
+
+function fit() {
+  const st = $('stage'); const cw = st.clientWidth;
+  const rot = isP;
+  const aspect = rot ? TW / TH : TH / TW;
+  let w = cw, h = w * aspect; const maxH = st.clientHeight;
+  if (h > maxH) { h = maxH; w = h / aspect; }
+  // 화면 배치가 아직 안 끝났으면(크기 0) 다음 프레임에 다시 맞춘다
+  if (!(w > 20 && h > 10)) { requestAnimationFrame(fit); return; }
+  view.rot = rot; view.s = w / (rot ? TH : TW); view.dpr = devicePixelRatio || 1; view.w = w; view.h = h;
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  // 크기가 같으면 캔버스를 다시 만들지 않는다 (iPhone은 캔버스를 자주 다시 만들면 메모리가 모자라 까맣게 될 수 있다)
+  const pw = Math.round(w * view.dpr), ph = Math.round(h * view.dpr);
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+}
+/* 당구대 칸 크기가 바뀌면(점수판·창 크기 변화) 다시 맞추고,
+   앱이 다시 보이거나 캔버스를 잃었다 되찾으면 새로 그린다 */
+try { new ResizeObserver(() => requestAnimationFrame(fit)).observe($('stage')); } catch (e) {}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { cv.width = 0; fit(); } });
+cv.addEventListener('contextrestored', () => fit());
+
+function worldTransform() {
+  const s = view.s * view.dpr;
+  if (!view.rot) ctx.setTransform(s, 0, 0, s, RAIL * s, RAIL * s);
+  else ctx.setTransform(0, -s, s, 0, RAIL * s, (W + RAIL) * s); // 수구 쪽이 아래로 오게 왼쪽으로 90°
+}
+function toWorld(cx, cy) {
+  const r = cv.getBoundingClientRect(); const sx = (cx - r.left) / view.s, sy = (cy - r.top) / view.s;
+  return view.rot ? { x: W + RAIL - sy, y: sx - RAIL } : { x: sx - RAIL, y: sy - RAIL };
+}
+const px = n => n / pxScale; // 화면 px → 월드 단위 (그리는 중인 캔버스 기준)
+
+function drawTable() {
+  // 레일 (나무)
+  const g = ctx.createLinearGradient(0, -RAIL, 0, H + RAIL);
+  g.addColorStop(0, '#5a3522'); g.addColorStop(.5, '#3d2216'); g.addColorStop(1, '#5a3522');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(-RAIL, -RAIL, W + 2 * RAIL, H + 2 * RAIL, 26); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,220,170,.12)'; ctx.lineWidth = px(1); ctx.stroke();
+  // 쿠션 고무
+  ctx.fillStyle = '#16467c'; ctx.fillRect(-14, -14, W + 28, H + 28);
+  // 천
+  const cg = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * .62);
+  cg.addColorStop(0, '#2a6db4'); cg.addColorStop(1, '#1b5592');
+  ctx.fillStyle = cg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = px(1.5); ctx.strokeRect(0, 0, W, H);
+  // 포인트(다이아몬드)
+  ctx.fillStyle = '#e9e2cf';
+  const dia = (x, y) => { ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 3.2, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 3.2, y); ctx.closePath(); ctx.fill(); };
+  const m = -14 - (RAIL - 14) / 2;
+  for (let i = 1; i < 8; i++) { dia(i * W / 8, m); dia(i * W / 8, H - m); }
+  for (let j = 1; j < 4; j++) { dia(m, j * H / 4); dia(W - m, j * H / 4); }
+  // 스팟
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  for (const x of [250, 500, 750]) { ctx.beginPath(); ctx.arc(x, H / 2, 1.8, 0, 7); ctx.fill(); }
+  if (POOL) {
+    // 브레이크 전 흰 공 놓는 선
+    if (pool.kitchen) { ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = px(1.2); ctx.beginPath(); ctx.moveTo(KITCHEN_X, 0); ctx.lineTo(KITCHEN_X, H); ctx.stroke(); }
+    // 구멍
+    pocketList().forEach((q, i) => {
+      const side = i === 1 || i === 4, rr = side ? 1.75 * R : 2.0 * R;
+      ctx.fillStyle = '#3a2416'; ctx.beginPath(); ctx.arc(q[0], q[1], rr + 4, 0, 7); ctx.fill();
+      const pg = ctx.createRadialGradient(q[0], q[1], rr * .2, q[0], q[1], rr);
+      pg.addColorStop(0, '#000'); pg.addColorStop(1, '#16110d');
+      ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(q[0], q[1], rr, 0, 7); ctx.fill();
+    });
+  }
+}
+
+/** 당구대를 세웠을 때(view.rot) 그림자·광택·줄무늬·번호가 화면 기준으로 보이게 (x,y)를 중심으로 되돌린다 */
+function upright(x, y) { if (!view.rot) return; ctx.translate(x, y); ctx.rotate(Math.PI / 2); ctx.translate(-x, -y); }
+function drawBall(b) {
+  if (b.in) return;
+  ctx.save(); upright(b.x, b.y);
+  if (b.kind === 'pool') drawPoolBall(b); else drawCaromBall(b);
+  ctx.restore();
+}
+function drawCaromBall(b) {
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(b.x + 3, b.y + 4, R, R * .9, 0, 0, 7); ctx.fill();
+  const g = ctx.createRadialGradient(b.x - R * .35, b.y - R * .4, R * .1, b.x, b.y, R * 1.05);
+  const base = COLORS[b.kind];
+  g.addColorStop(0, '#ffffff'); g.addColorStop(.28, base); g.addColorStop(1, shade(base, -.45));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill();
+}
+function drawPoolBall(b) {
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(b.x + 3, b.y + 4, R, R * .9, 0, 0, 7); ctx.fill();
+  const col = ballColor(b), stripe = b.n > 8;
+  ctx.save(); ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.clip();
+  ctx.fillStyle = stripe ? '#f3efe3' : col; ctx.fillRect(b.x - R, b.y - R, 2 * R, 2 * R);
+  if (stripe) { ctx.fillStyle = col; ctx.fillRect(b.x - R, b.y - R * .55, 2 * R, R * 1.1); }
+  const g = ctx.createRadialGradient(b.x - R * .35, b.y - R * .4, R * .05, b.x, b.y, R * 1.05);
+  g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(.3, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.45)');
+  ctx.fillStyle = g; ctx.fillRect(b.x - R, b.y - R, 2 * R, 2 * R);
+  ctx.restore();
+  if (R * pxScale > 6) {
+    ctx.fillStyle = '#f7f3ea'; ctx.beginPath(); ctx.arc(b.x, b.y, R * .46, 0, 7); ctx.fill();
+    ctx.fillStyle = '#16120d'; ctx.font = `700 ${R * .58}px "IBM Plex Sans KR", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(b.n), b.x, b.y + R * .03);
+  }
+}
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  r = Math.round(r * (1 + f)); g = Math.round(g * (1 + f)); b = Math.round(b * (1 + f));
+  return `rgb(${r},${g},${b})`;
+}
+
+function arrow(pts, color, dash) {
+  if (pts.length < 2) return;
+  ctx.strokeStyle = color; ctx.lineWidth = px(2); ctx.setLineDash(dash ? [px(7), px(5)] : []);
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.stroke(); ctx.setLineDash([]);
+  const a = pts[pts.length - 1]; let k = pts.length - 2; while (k > 0 && Math.hypot(a[0] - pts[k][0], a[1] - pts[k][1]) < 6) k--;
+  const b = pts[k]; const ang = Math.atan2(a[1] - b[1], a[0] - b[0]); const s = px(9);
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(a[0], a[1]);
+  ctx.lineTo(a[0] - Math.cos(ang - .45) * s, a[1] - Math.sin(ang - .45) * s);
+  ctx.lineTo(a[0] - Math.cos(ang + .45) * s, a[1] - Math.sin(ang + .45) * s); ctx.closePath(); ctx.fill();
+}
+
+function drawGuide() {
+  if (!guide) return;
+  const { pre, ghost, tracks } = guide;
+  ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = px(1.6);
+  ctx.beginPath(); ctx.moveTo(pre[0][0], pre[0][1]); ctx.lineTo(pre[pre.length - 1][0], pre[pre.length - 1][1]); ctx.stroke();
+  if (ghost) {
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = px(1.4); ctx.setLineDash([px(3), px(3)]);
+    ctx.beginPath(); ctx.arc(ghost.x, ghost.y, R, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const t of tracks) {
+    if (!t.cue) continue;
+    // 안내선+: 처음 튕긴 곳까지는 흰색, 그 뒤 한 번 더는 금색
+    if (guide.plus && t.split > 0 && t.split < t.pts.length - 1) {
+      arrow(t.pts.slice(0, t.split + 1), 'rgba(255,255,255,.9)', true);
+      arrow(t.pts.slice(t.split), 'rgba(232,190,96,.95)', true);
+    } else arrow(t.pts, 'rgba(255,255,255,.9)', true);
+  }
+}
+
+function drawStick() {
+  const c = cueBall(); const dx = Math.cos(aim.ang), dy = Math.sin(aim.ang);
+  let gap = (aim.pulling || stroke) ? 10 + aim.power / 100 * PULL_MAX : 10;
+  if (stroke) { const t = stroke.dur ? Math.min(1, (performance.now() - stroke.t0) / stroke.dur) : 1; gap = gap * (1 - t * t); }
+  const pxv = -dy, pyv = dx; const off = aim.hx * R * .55;
+  const tipX = c.x - dx * (R + gap) + pxv * off, tipY = c.y - dy * (R + gap) + pyv * off;
+  const len = 560;
+  const seg = (a, b, w1, w2, col) => {
+    const ax = tipX - dx * a, ay = tipY - dy * a, bx = tipX - dx * b, by = tipY - dy * b;
+    ctx.fillStyle = col; ctx.beginPath();
+    ctx.moveTo(ax + pxv * w1, ay + pyv * w1); ctx.lineTo(bx + pxv * w2, by + pyv * w2);
+    ctx.lineTo(bx - pxv * w2, by - pyv * w2); ctx.lineTo(ax - pxv * w1, ay - pyv * w1); ctx.closePath(); ctx.fill();
+  };
+  if (WINTER.cane) return drawCane(tipX, tipY, dx, dy, len);
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 6;
+  seg(0, 3, 3.2, 3.2, '#4b7fc4');
+  seg(3, 14, 3.3, 3.4, '#efe8d6');
+  seg(14, 330, 3.4, 5.2, '#d9b47e');
+  seg(330, 336, 5.2, 5.3, '#c9a24a');
+  seg(336, len, 5.3, 7, '#2a1a12');
+  ctx.restore();
+}
+
+/** 사탕 지팡이 큐: 큐 끝(팁)은 그대로 두고 몸통을 빨강·흰 사선 줄무늬로, 손잡이 끝은 갈고리로 */
+function drawCane(tipX, tipY, dx, dy, len) {
+  const wAt = x => 3.4 + Math.max(0, x - 14) / (len - 14) * 3.6; // 원래 큐처럼 손잡이 쪽이 굵어진다
+  const hookR = 26, hw = wAt(len);
+  ctx.save(); ctx.translate(tipX, tipY); ctx.rotate(Math.atan2(-dy, -dx)); // +x가 손잡이 쪽
+  const shaft = () => { ctx.beginPath(); ctx.moveTo(14, -wAt(14)); ctx.lineTo(len, -hw); ctx.lineTo(len, hw); ctx.lineTo(14, wAt(14)); ctx.closePath(); };
+  const hook = () => {
+    ctx.beginPath(); ctx.arc(len, -hookR, hookR + hw, Math.PI / 2, -Math.PI / 2, true); ctx.lineTo(len - 22, -hookR * 2 - hw); ctx.lineTo(len - 22, -hookR * 2 + hw);
+    ctx.lineTo(len, -hookR * 2 + hw); ctx.arc(len, -hookR, hookR - hw, -Math.PI / 2, Math.PI / 2, false); ctx.closePath();
+  };
+  // 그림자
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+  ctx.fillStyle = '#f7f3ec'; shaft(); ctx.fill(); hook(); ctx.fill(); ctx.restore();
+  const stripes = (from, to) => {
+    ctx.fillStyle = '#d3242f';
+    for (let k = from; k < to; k += 26) { ctx.beginPath(); ctx.moveTo(k - 40, -60); ctx.lineTo(k - 30, -60); ctx.lineTo(k + 10, 60); ctx.lineTo(k, 60); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = 'rgba(46,140,80,.85)'; // 가는 초록 줄
+    for (let k = from + 13; k < to; k += 52) { ctx.beginPath(); ctx.moveTo(k - 40, -60); ctx.lineTo(k - 38, -60); ctx.lineTo(k + 2, 60); ctx.lineTo(k, 60); ctx.closePath(); ctx.fill(); }
+  };
+  for (const [shape, a, b] of [[shaft, 0, len + 60], [hook, len - 80, len + 80]]) {
+    ctx.save(); shape(); ctx.clip(); stripes(a, b);
+    // 둥근 광택
+    const g = ctx.createLinearGradient(0, -8, 0, 8); g.addColorStop(0, 'rgba(255,255,255,.0)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(.6, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.18)');
+    if (shape === shaft) { ctx.fillStyle = g; ctx.fillRect(0, -10, len + 10, 20); }
+    ctx.restore();
+  }
+  // 팁과 페룰은 원래 큐 그대로 (조준 감각 유지)
+  ctx.fillStyle = '#4b7fc4'; ctx.fillRect(0, -3.2, 3, 6.4);
+  ctx.fillStyle = '#efe8d6'; ctx.beginPath(); ctx.moveTo(3, -3.3); ctx.lineTo(14, -3.4); ctx.lineTo(14, 3.4); ctx.lineTo(3, 3.3); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function draw() {
+  ctx = mainCtx; pxScale = view.s;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  worldTransform(); drawTable();
+  if ((phase === 'aim' || phase === 'stroke') && guideOn) drawGuide();
+  if (phase === 'aim' || phase === 'stroke') {
+    const c = cueBall(); ctx.strokeStyle = 'rgba(212,166,75,.9)'; ctx.lineWidth = px(2);
+    ctx.beginPath(); ctx.arc(c.x, c.y, R + px(5), 0, 7); ctx.stroke();
+  }
+  if (phase === 'place') {
+    const c = cueBall(); ctx.strokeStyle = 'rgba(212,166,75,.95)'; ctx.lineWidth = px(2); ctx.setLineDash([px(5), px(4)]);
+    ctx.beginPath(); ctx.arc(c.x, c.y, R + px(9), 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const b of balls) drawBall(b);
+  if (phase === 'aim' || phase === 'stroke') drawStick();
+  drawFx();
+}
+
+/* ---------- 겨울 이펙트 ----------
+ * 득점하면 공이 맞은 자리에서 눈꽃이 터진다. 3쿠션 득점·연속 3점 이상·8번 성공은 눈이 한 번 더 쏟아진다.
+ * 사탕 지팡이 큐: 빨강·흰 줄무늬에 손잡이 쪽이 갈고리로 휜 큐.
+ */
+const WINTER = { fx: false, cane: false };
+/** 12월~2월에만 겨울 장식을 쓴다. 메뉴에서 끌 수 있다 (이 기기에 기억). */
+function winterSeason() { const m = new Date().getMonth() + 1; return m === 12 || m <= 2; }
+function applyWinter() {
+  const on = winterSeason() && cfg.winter !== 'off';
+  WINTER.fx = WINTER.cane = on;
+  $('pCue').classList.toggle('cane', on);
+}
+function setupWinter() {
+  const saved = load('danggu.winter');
+  if (saved === 'on' || saved === 'off') cfg.winter = saved;
+  $('winterRow').hidden = !winterSeason();
+  segBind('segWinter', 'winter', v => v);
+  $('segWinter').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { store('danggu.winter', cfg.winter); applyWinter(); }));
+  applyWinter();
+}
+let fxList = [];
+const ease = t => 1 - Math.pow(1 - t, 3);
+function celebrate(L, run) {
+  if (!WINTER.fx || !L) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const big = cfg.game === '3' || run >= 3;
+  if (POOL) {
+    const at = (L.pottedAt || []).filter(q => ball(q.id).kind !== 'white');
+    at.forEach((q, i) => setTimeout(() => snowBurst(q.x, q.y, run >= 9, i === at.length - 1 ? '+' + at.length : ''), i * 120));
+    if (run >= 9) snowShower();
+    return;
+  }
+  const h = cfg.game === '3' ? L.hits[1] : L.hits[L.hits.length - 1];
+  if (!h || h.x == null) return;
+  snowBurst(h.x, h.y, big, '+1');
+  if (big) snowShower(run);
+}
+function snowBurst(x, y, big, text) {
+  const n = big ? 16 : 11, parts = [];
+  for (let i = 0; i < n; i++) parts.push({ a: i / n * 6.283 + Math.random() * .35, d: (big ? 120 : 90) * (.6 + Math.random() * .55), r: (big ? 11 : 9) * (.7 + Math.random() * .6), rot: Math.random() * 6, vr: (Math.random() - .5) * 3 });
+  fxList.push({ k: 'burst', x, y, t0: performance.now(), dur: big ? 1300 : 1050, parts, big });
+  if (text) fxList.push({ k: 'text', x, y, t0: performance.now(), dur: 1100, text, big });
+}
+function snowShower(run) {
+  const flakes = [];
+  for (let i = 0; i < 70; i++) flakes.push({ x: Math.random(), y: -Math.random() * .9, v: 220 + Math.random() * 160, r: 2.5 + Math.random() * 4, sway: Math.random() * 6, flake: Math.random() < .35 });
+  fxList.push({ k: 'shower', t0: performance.now(), dur: 2300, flakes, label: run >= 3 && run < 9 ? `${run}연속!` : '' });
+}
+function flakeShape(x, y, r, rot) {
+  // 여섯 갈래 눈결정
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.beginPath();
+  for (let k = 0; k < 6; k++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.moveTo(0, 0); ctx.lineTo(r, 0);
+    ctx.moveTo(r * .55, 0); ctx.lineTo(r * .8, r * .22); ctx.moveTo(r * .55, 0); ctx.lineTo(r * .8, -r * .22);
+  }
+  ctx.stroke(); ctx.restore();
+}
+function drawFx() {
+  if (!fxList.length) return;
+  const now = performance.now();
+  fxList = fxList.filter(f => now - f.t0 < f.dur);
+  ctx.save(); ctx.lineCap = 'round';
+  for (const f of fxList) {
+    const t = Math.max(0, (now - f.t0) / f.dur), e = ease(t);
+    if (f.k === 'burst') {
+      // 퍼지는 빛 고리
+      ctx.globalAlpha = (1 - t) * .55; ctx.strokeStyle = '#e8f3ff'; ctx.lineWidth = px(2.2);
+      ctx.beginPath(); ctx.arc(f.x, f.y, R * (1 + e * (f.big ? 4.2 : 3)), 0, 7); ctx.stroke();
+      ctx.globalAlpha = (1 - t) * .35; ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(f.x, f.y, R * (1.2 + e * 1.2), 0, 7); ctx.fill();
+      // 눈꽃
+      ctx.strokeStyle = '#ffffff'; ctx.shadowColor = 'rgba(160,210,255,.9)'; ctx.shadowBlur = 6;
+      for (const q of f.parts) {
+        ctx.globalAlpha = 1 - t * t; ctx.lineWidth = Math.max(px(1.3), q.r * .16);
+        const fall = t * t * 18; // 화면 아래쪽으로
+        flakeShape(f.x + Math.cos(q.a) * q.d * e - (view.rot ? fall : 0), f.y + Math.sin(q.a) * q.d * e + (view.rot ? 0 : fall), q.r * (1 - t * .35), q.rot + q.vr * t);
+      }
+      ctx.shadowBlur = 0;
+    } else if (f.k === 'text') {
+      ctx.globalAlpha = t < .15 ? t / .15 : 1 - Math.max(0, (t - .55) / .45);
+      ctx.font = `700 ${f.big ? 34 : 28}px "Black Han Sans", "IBM Plex Sans KR", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const lift = R * 1.6 + e * 34; // 화면 위쪽으로
+      ctx.save(); ctx.translate(f.x + (view.rot ? lift : 0), f.y - (view.rot ? 0 : lift)); if (view.rot) ctx.rotate(Math.PI / 2);
+      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(10,25,40,.75)'; ctx.strokeText(f.text, 0, 0);
+      ctx.fillStyle = '#ffe7a6'; ctx.fillText(f.text, 0, 0); ctx.restore();
+    } else if (f.k === 'shower') {
+      const fade = t < .1 ? t / .1 : t > .75 ? (1 - t) / .25 : 1, sec = (now - f.t0) / 1000;
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = px(1.2);
+      const across = view.rot ? H : W, down = view.rot ? W : H;
+      for (const q of f.flakes) {
+        const v = q.y * down + q.v * sec; if (v < -10 || v > down + 10) continue;
+        const u = q.x * across + Math.sin(sec * 2 + q.sway) * 10;
+        const x = view.rot ? W - v : u, y = view.rot ? u : v;
+        ctx.globalAlpha = fade * .85;
+        if (q.flake) flakeShape(x, y, q.r * 1.6, sec + q.sway); else { ctx.beginPath(); ctx.arc(x, y, q.r * .6, 0, 7); ctx.fill(); }
+      }
+      if (f.label) {
+        ctx.globalAlpha = fade * (t < .6 ? 1 : 1 - (t - .6) / .4);
+        ctx.font = '700 56px "Black Han Sans", "IBM Plex Sans KR", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const sc = 1 + (1 - ease(Math.min(1, t * 4))) * .4;
+        ctx.save(); ctx.translate(W / 2, H / 2); if (view.rot) ctx.rotate(Math.PI / 2); ctx.scale(sc, sc);
+        ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(10,25,40,.7)'; ctx.strokeText(f.label, 0, 0);
+        ctx.fillStyle = '#ffffff'; ctx.fillText(f.label, 0, 0); ctx.restore();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/* 조준 돋보기: 조준하는 동안 맞는 지점을 크게 */
+const lp = $('loupe'); let loupeOn = false, loupeTimer = null;
+const LOUPE_ZOOM = 1.7; // 화면 px / 월드 단위
+function loupeFocus() {
+  if (guide && guide.ghost) {
+    if (guide.ghost.kind === 'b' && thickInfo) { const o = ball(thickInfo.id); return { x: (guide.ghost.x + o.x) / 2, y: (guide.ghost.y + o.y) / 2 }; }
+    return { x: guide.ghost.x, y: guide.ghost.y };
+  }
+  const c = cueBall(); return { x: c.x, y: c.y };
+}
+function showLoupe() { if (!canAct()) return; clearTimeout(loupeTimer); loupeOn = true; lp.hidden = false; }
+function hideLoupe(delay) { clearTimeout(loupeTimer); loupeTimer = setTimeout(() => { loupeOn = false; lp.hidden = true; }, delay || 0); }
+function drawLoupe() {
+  const f = loupeFocus();
+  const size = lp.clientWidth, d = view.dpr;
+  if (lp.width !== Math.round(size * d)) { lp.width = lp.height = Math.round(size * d); }
+  // 맞는 지점의 대각선 반대쪽 모서리에 둔다
+  const st = $('stage').getBoundingClientRect(), cr = cv.getBoundingClientRect();
+  const onRight = view.rot ? f.y > H / 2 : f.x > W / 2;
+  // 세로에서 두께 팝업(아래쪽)이 열려 있으면 돋보기는 위에
+  const onBottom = view.rot ? f.x < W / 2 || !$('thickPop').hidden : f.y > H / 2;
+  const left = onRight ? cr.left - st.left + 12 : cr.right - st.left - size - 12;
+  const top = onBottom ? cr.top - st.top + 12 : cr.bottom - st.top - size - 12;
+  lp.style.left = left + 'px'; lp.style.top = top + 'px';
+  ctx = lp.getContext('2d'); pxScale = LOUPE_ZOOM;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, lp.width, lp.height);
+  const s = LOUPE_ZOOM * d;
+  if (!view.rot) ctx.setTransform(s, 0, 0, s, lp.width / 2 - f.x * s, lp.height / 2 - f.y * s);
+  else ctx.setTransform(0, -s, s, 0, lp.width / 2 - f.y * s, lp.height / 2 + f.x * s);
+  drawTable();
+  if (guideOn) drawGuide();
+  for (const b of balls) drawBall(b);
+  if (guide && guide.ghost && guide.ghost.kind === 'b' && thickInfo) {
+    // 두 공이 닿는 점 표시
+    const o = ball(thickInfo.id), g = guide.ghost;
+    ctx.fillStyle = '#d4a64b'; ctx.beginPath(); ctx.arc((g.x + o.x) / 2, (g.y + o.y) / 2, px(3), 0, 7); ctx.fill();
+  }
+  ctx = mainCtx; pxScale = view.s;
+}
+
+/* 당점 패드 (PC 패널 · 휴대폰 미니 · 휴대폰 팝업) */
+const pads = [$('tipPad'), $('mTip'), $('tipPadBig')];
+function drawPad() {
+  for (const pad of pads) {
+    const pctx = pad.getContext('2d');
+    const s = pad.width, c = s / 2, r = s / 2 - 8;
+    pctx.clearRect(0, 0, s, s);
+    const g = pctx.createRadialGradient(c - r * .3, c - r * .35, r * .1, c, c, r);
+    const base = players.length ? COLORS[cueBall().kind] : COLORS.white;
+    g.addColorStop(0, '#fff'); g.addColorStop(.35, base); g.addColorStop(1, shade(base, -.4));
+    pctx.fillStyle = g; pctx.beginPath(); pctx.arc(c, c, r, 0, 7); pctx.fill();
+    pctx.strokeStyle = 'rgba(0,0,0,.28)'; pctx.lineWidth = 1.5; pctx.setLineDash([4, 5]);
+    for (let k = 1; k <= 2; k++) { pctx.beginPath(); pctx.arc(c, c, r * k / 3, 0, 7); pctx.stroke(); }
+    pctx.setLineDash([]); pctx.beginPath(); pctx.moveTo(c - r, c); pctx.lineTo(c + r, c); pctx.moveTo(c, c - r); pctx.lineTo(c, c + r); pctx.stroke();
+    const x = c + aim.hx * r, y = c - aim.hy * r, mr = pad.id === 'mTip' ? 26 : 13;
+    pctx.fillStyle = '#2f6fc0'; pctx.strokeStyle = '#fff'; pctx.lineWidth = pad.id === 'mTip' ? 6 : 3;
+    pctx.beginPath(); pctx.arc(x, y, mr, 0, 7); pctx.fill(); pctx.stroke();
+  }
+}
+function padSet(e) {
+  const rc = e.currentTarget.getBoundingClientRect(); const r = rc.width / 2 - 4;
+  let x = (e.clientX - rc.left - rc.width / 2) / r, y = -(e.clientY - rc.top - rc.height / 2) / r;
+  const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+  aim.hx = Math.round(x * 30) / 30; aim.hy = Math.round(y * 30) / 30; guideDirty = true; syncUI();
+}
+for (const pad of [$('tipPad'), $('tipPadBig')]) {
+  let down = false;
+  pad.addEventListener('pointerdown', e => { if (!canAct()) return; down = true; pad.setPointerCapture(e.pointerId); padSet(e); });
+  pad.addEventListener('pointermove', e => { if (down) padSet(e); });
+  pad.addEventListener('pointerup', () => down = false);
+  pad.addEventListener('pointercancel', () => down = false);
+}
+const tipReset = () => { aim.hx = aim.hy = 0; guideDirty = true; syncUI(); };
+$('tipReset').addEventListener('click', tipReset);
+$('bigTipReset').addEventListener('click', tipReset);
+$('mTipBtn').addEventListener('click', () => { if (canAct() || phase === 'menu') $('spinPop').hidden = false; });
+// 팝업 바깥(배경)을 누르면 닫는다
+for (const id of ['spinPop', 'thickPop']) {
+  const m = $(id);
+  m.addEventListener('pointerdown', e => { if (e.target === m) { m.hidden = true; hideLoupe(0); } });
+}
+
+/* 휴대폰: 힘 막대 (아래로 끌었다 놓으면 샷) */
+let sdrag = null;
+const strip = $('pStrip');
+strip.addEventListener('pointerdown', e => {
+  if (!canAct()) return;
+  strip.setPointerCapture(e.pointerId);
+  sdrag = { y0: e.clientY, prev: aim.power };
+  aim.pulling = true; aim.power = 0; guideDirty = true; syncUI();
+});
+strip.addEventListener('pointermove', e => {
+  if (!sdrag) return;
+  const h = strip.clientHeight * 0.8;
+  const pw = Math.round(Math.max(0, Math.min(1, (e.clientY - sdrag.y0) / h)) * 100);
+  if (pw !== aim.power) { aim.power = pw; guideDirty = true; syncUI(); }
+});
+function stripEnd(cancel) {
+  if (!sdrag) return; const d = sdrag; sdrag = null; aim.pulling = false;
+  if (!cancel && aim.power >= 3) shoot(); else { aim.power = d.prev; guideDirty = true; syncUI(); }
+}
+strip.addEventListener('pointerup', () => stripEnd(false));
+strip.addEventListener('pointercancel', () => stripEnd(true));
+
+/* 휴대폰: 미세 조준 휠 */
+let wdrag = null, wheelOff = 0;
+const wheel = $('wheel');
+wheel.addEventListener('pointerdown', e => { if (!canAct()) return; wheel.setPointerCapture(e.pointerId); wdrag = { y: e.clientY }; showLoupe(); });
+wheel.addEventListener('pointermove', e => {
+  if (!wdrag) return; const dy = e.clientY - wdrag.y; wdrag.y = e.clientY;
+  wheelOff += dy; wheel.style.backgroundPositionY = wheelOff + 'px';
+  rotate(dy * 0.04);
+});
+wheel.addEventListener('pointerup', () => { wdrag = null; hideLoupe(700); });
+wheel.addEventListener('pointercancel', () => { wdrag = null; hideLoupe(0); });
+$('mGuide').addEventListener('click', () => { guideOn = !guideOn; $('guideOn').checked = guideOn; $('mGuide').setAttribute('aria-pressed', String(guideOn)); });
+
+/* 조준 · 큐대 끌기 입력 */
+let drag = null; // {mode:'aim'} | {mode:'pull', start, prev}
+function onStick(p) {
+  const c = cueBall(), dx = -Math.cos(aim.ang), dy = -Math.sin(aim.ang);
+  const rx = p.x - c.x, ry = p.y - c.y;
+  const along = rx * dx + ry * dy, lat = Math.abs(rx * dy - ry * dx);
+  return along > R * 0.8 && along < 600 && lat < Math.max(18, px(26)) ? along : null;
+}
+function angTo(p) { const c = cueBall(); return Math.atan2(p.y - c.y, p.x - c.x); }
+function aimAt(p) {
+  const c = cueBall();
+  if (Math.hypot(p.x - c.x, p.y - c.y) < R * 1.5) return;
+  aim.ang = Math.atan2(p.y - c.y, p.x - c.x); guideDirty = true; syncUI();
+}
+function placeAt(p) {
+  const c = cueBall();
+  const x = Math.max(R, Math.min(pool.kitchen ? KITCHEN_X : W - R, p.x)), y = Math.max(R, Math.min(H - R, p.y));
+  if (balls.some(b => b !== c && !b.in && Math.hypot(b.x - x, b.y - y) < 2 * R + 0.5)) return;
+  c.x = x; c.y = y; c.in = false; guideDirty = true;
+}
+function confirmPlace() { if (!canPlace()) return; phase = 'aim'; autoAim(); }
+$('placeBtn').addEventListener('click', confirmPlace);
+cv.addEventListener('pointerdown', e => {
+  if (canPlace()) { cv.setPointerCapture(e.pointerId); drag = { mode: 'place' }; placeAt(toWorld(e.clientX, e.clientY)); return; }
+  if (!canAct()) return;
+  cv.setPointerCapture(e.pointerId);
+  const p = toWorld(e.clientX, e.clientY);
+  if (isM) { drag = { mode: 'rot', p0: p, sx: e.clientX, sy: e.clientY, moved: false, prev: angTo(p) }; showLoupe(); return; }
+  const along = onStick(p);
+  if (along !== null) {
+    drag = { mode: 'pull', start: along, prev: aim.power };
+    aim.pulling = true; aim.power = 0; cv.classList.add('grab'); guideDirty = true; syncUI();
+  } else { drag = { mode: 'aim' }; aimAt(p); showLoupe(); }
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = toWorld(e.clientX, e.clientY);
+  if (drag.mode === 'aim') return aimAt(p);
+  if (drag.mode === 'place') return placeAt(p);
+  if (drag.mode === 'rot') {
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
+    const a = angTo(p); let d = a - drag.prev; d = Math.atan2(Math.sin(d), Math.cos(d)); drag.prev = a;
+    const c = cueBall();
+    if (drag.moved && Math.hypot(p.x - c.x, p.y - c.y) > R * 3) { aim.ang += d * 0.55; guideDirty = true; syncUI(); }
+    return;
+  }
+  const c = cueBall(), dx = -Math.cos(aim.ang), dy = -Math.sin(aim.ang);
+  const along = (p.x - c.x) * dx + (p.y - c.y) * dy;
+  const pull = Math.max(0, Math.min(PULL_MAX, along - drag.start));
+  const pw = Math.round(pull / PULL_MAX * 100);
+  if (pw !== aim.power) { aim.power = pw; guideDirty = true; syncUI(); }
+});
+function endDrag(cancel) {
+  if (!drag) return;
+  const d = drag; drag = null; cv.classList.remove('grab');
+  if (d.mode === 'place') return;
+  if (d.mode === 'rot' || d.mode === 'aim') hideLoupe(700);
+  if (d.mode === 'rot') { if (!d.moved && !cancel) aimAt(d.p0); return; }
+  if (d.mode !== 'pull') return;
+  aim.pulling = false;
+  if (!cancel && aim.power >= 3) shoot();
+  else { aim.power = d.prev; guideDirty = true; syncUI(); }
+}
+cv.addEventListener('pointerup', () => endDrag(false));
+cv.addEventListener('pointercancel', () => endDrag(true));
+
+/* 두께 보기: 수구 뒤에서 목적구를 본 모습 */
+let thickInfo = null;
+/* 두께 그림을 좌우로 밀어 두께를 바로 조절 (조준 방향이 따라 바뀐다) */
+let tdrag = null;
+function thickTarget() { if (thickInfo) aim.target = thickInfo.id; else if (!aim.target || !ball(aim.target)) autoAim(); }
+function setThick(t) {
+  t = Math.max(-0.97, Math.min(0.97, Math.round(t * 1000) / 1000));
+  aim.thick = t; applyThickness();
+}
+for (const tvEl of [$('thickView'), $('mThick'), $('thickBig')]) {
+  tvEl.addEventListener('pointerdown', e => {
+    if (!canAct()) return;
+    e.preventDefault(); tvEl.setPointerCapture(e.pointerId);
+    if (thickInfo) aim.target = thickInfo.id;
+    else { autoAim(); }
+    tdrag = { x0: e.clientX, t0: aim.thick, el: tvEl, moved: false };
+    showLoupe();
+  });
+  tvEl.addEventListener('pointermove', e => {
+    if (!tdrag || tdrag.el !== tvEl) return;
+    const dx = e.clientX - tdrag.x0;
+    if (Math.abs(dx) > 6) tdrag.moved = true;
+    if (!tdrag.moved) return;
+    // 손가락 150px = 두께 0→끝까지 (큰 팝업은 400px로 더 촘촘하게)
+    const t = tdrag.t0 + dx / (tvEl.id === 'thickBig' ? 400 : 150);
+    if (Math.abs(t - aim.thick) < 0.002) return;
+    setThick(t);
+  });
+  const end = () => {
+    if (!tdrag) return;
+    const d = tdrag; tdrag = null;
+    // 휴대폰 두께 그림을 톡 누르면 크게 열어서 세밀하게
+    if (d.el.id === 'mThick' && !d.moved) { $('thickPop').hidden = false; drawThick(); showLoupe(); return; }
+    if (d.el.id !== 'thickBig') hideLoupe(700);
+  };
+  tvEl.addEventListener('pointerup', end); tvEl.addEventListener('pointercancel', end);
+}
+function drawThick() {
+  for (const c of [$('thickView'), $('mThick')]) drawThickOn(c);
+  if (!$('thickPop').hidden) drawThickOn($('thickBig'));
+}
+document.querySelectorAll('#thickPop [data-th]').forEach(b => b.addEventListener('click', () => { if (!canAct()) return; thickTarget(); setThick(aim.thick + Number(b.dataset.th)); showLoupe(); }));
+document.querySelectorAll('#thickPop [data-set]').forEach(b => b.addEventListener('click', () => { if (!canAct()) return; thickTarget(); setThick(Number(b.dataset.set)); showLoupe(); }));
+function drawThickOn(tv) {
+  const tctx = tv.getContext('2d');
+  const w = tv.width, h = tv.height, r = tv.id === 'thickView' ? 64 : 92, cx = w / 2, cy = h / 2 + 4;
+  tctx.clearRect(0, 0, w, h);
+  tctx.strokeStyle = 'rgba(255,255,255,.12)'; tctx.lineWidth = 2;
+  tctx.beginPath(); tctx.moveTo(cx, 12); tctx.lineTo(cx, h - 12); tctx.stroke();
+  if (!thickInfo || !players.length) {
+    tctx.fillStyle = '#95a0ab'; tctx.font = '600 26px "IBM Plex Sans KR", sans-serif'; tctx.textAlign = 'center';
+    tctx.fillText('쿠션을 먼저 맞아요', cx, cy + 8); return;
+  }
+  const o = ball(thickInfo.id), q = cueBall();
+  const ox = cx, qx = cx + aim.thick * 2 * r;
+  // 목적구
+  let g = tctx.createRadialGradient(ox - r * .3, cy - r * .35, r * .1, ox, cy, r);
+  g.addColorStop(0, '#fff'); g.addColorStop(.3, ballColor(o)); g.addColorStop(1, shade(ballColor(o), -.45));
+  tctx.fillStyle = g; tctx.beginPath(); tctx.arc(ox, cy, r, 0, 7); tctx.fill();
+  // 겹치는 면(두께) 강조
+  tctx.save(); tctx.beginPath(); tctx.arc(ox, cy, r, 0, 7); tctx.clip();
+  tctx.fillStyle = 'rgba(212,166,75,.55)'; tctx.beginPath(); tctx.arc(qx, cy, r, 0, 7); tctx.fill(); tctx.restore();
+  // 수구 (반투명)
+  tctx.fillStyle = q.kind === 'yellow' ? 'rgba(239,191,44,.18)' : 'rgba(243,239,227,.16)';
+  tctx.strokeStyle = 'rgba(255,255,255,.9)'; tctx.lineWidth = 3; tctx.setLineDash([8, 6]);
+  tctx.beginPath(); tctx.arc(qx, cy, r, 0, 7); tctx.fill(); tctx.stroke(); tctx.setLineDash([]);
+  // 조준점
+  tctx.fillStyle = '#d4a64b'; tctx.beginPath(); tctx.arc(qx, cy, 5, 0, 7); tctx.fill();
+}
+
+function rotate(deg) { if (!canAct()) return; aim.ang += deg * Math.PI / 180; guideDirty = true; syncUI(); if (!wdrag) { showLoupe(); hideLoupe(1200); } }
+document.querySelectorAll('.fine [data-rot]').forEach(b => b.addEventListener('click', () => rotate(Number(b.dataset.rot))));
+$('guideOn').addEventListener('change', e => { guideOn = e.target.checked; });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('menu').hidden) { closeMenu(); return; }
+  // Pogl: 시작 버튼에 초점이 없어도 Enter로 시작
+  if (POGL && e.key === 'Enter' && !$('menu').hidden && document.activeElement === document.body) { $('start').click(); e.preventDefault(); return; }
+  if (!$('menu').hidden || !$('over').hidden || !$('tut').hidden || !$('spinPop').hidden || !$('thickPop').hidden || !$('lobby').hidden) return;
+  if (e.key === 'ArrowLeft') { rotate(e.shiftKey ? -1 : -0.1); e.preventDefault(); }
+  else if (e.key === 'ArrowRight') { rotate(e.shiftKey ? 1 : 0.1); e.preventDefault(); }
+  else if (e.code === 'Space' && canPlace()) { confirmPlace(); e.preventDefault(); }
+  else if (!canAct()) return;
+  else if (e.key === 'ArrowUp') { aim.power = Math.min(100, aim.power + 1); guideDirty = true; syncUI(); e.preventDefault(); }
+  else if (e.key === 'ArrowDown') { aim.power = Math.max(5, aim.power - 1); guideDirty = true; syncUI(); e.preventDefault(); }
+  else if (e.code === 'Space') { shoot(); e.preventDefault(); }
+});
+
+
+/* 조작 튜토리얼 */
+const CLOTH = '#2366ab', SVGW = 'viewBox="0 0 340 170" xmlns="http://www.w3.org/2000/svg"';
+const tbl = `<rect x="4" y="4" width="332" height="162" rx="16" fill="#4a2b1c"/><rect x="20" y="20" width="300" height="130" rx="2" fill="${CLOTH}"/>`;
+const TUT = [
+  { t: '조준하기', fig: `<svg ${SVGW}>${tbl}
+      <line x1="90" y1="100" x2="236" y2="62" stroke="#fff" stroke-width="2"/>
+      <circle cx="90" cy="100" r="9" fill="#f3efe3"/><circle cx="250" cy="60" r="9" fill="#cc2f29"/>
+      <circle cx="236" cy="63" r="9" fill="none" stroke="#fff" stroke-dasharray="3 3"/>
+      <path d="M262 108 q18 -20 4 -40" fill="none" stroke="#d4a64b" stroke-width="2.5" stroke-dasharray="5 4"/>
+      <circle cx="262" cy="112" r="11" fill="rgba(212,166,75,.35)" stroke="#d4a64b" stroke-width="2"/></svg>`,
+    b: '당구대의 <b>빈 곳을 누른 채 끌면</b> 수구가 그 방향을 겨눠요. 더 정확하게 맞추려면 오른쪽 <b>미세 조준</b> 버튼(0.1°·1°)이나 키보드 ←→를 쓰세요.' },
+  { t: '당점 정하기', fig: `<svg ${SVGW}><rect width="340" height="170" fill="none"/>
+      <circle cx="120" cy="85" r="62" fill="#f3efe3"/>
+      <circle cx="120" cy="85" r="21" fill="none" stroke="rgba(0,0,0,.3)" stroke-dasharray="4 4"/><circle cx="120" cy="85" r="41" fill="none" stroke="rgba(0,0,0,.3)" stroke-dasharray="4 4"/>
+      <line x1="58" y1="85" x2="182" y2="85" stroke="rgba(0,0,0,.3)"/><line x1="120" y1="23" x2="120" y2="147" stroke="rgba(0,0,0,.3)"/>
+      <circle cx="141" cy="54" r="8" fill="#2f6fc0" stroke="#fff" stroke-width="2"/>
+      <text x="210" y="62" fill="#ece6d8" font-size="14" font-family="IBM Plex Sans KR,sans-serif">위 · 밀어치기</text>
+      <text x="210" y="88" fill="#ece6d8" font-size="14" font-family="IBM Plex Sans KR,sans-serif">아래 · 끌어치기</text>
+      <text x="210" y="114" fill="#ece6d8" font-size="14" font-family="IBM Plex Sans KR,sans-serif">좌·우 · 회전</text></svg>`,
+    b: '오른쪽 위 <b>공 모양 패드</b>를 눌러 큐가 맞을 위치를 정해요. 원 하나가 1팁이에요. 위를 치면 맞은 뒤 앞으로 더 가고, 아래를 치면 뒤로 끌려오고, 좌우는 쿠션에 맞은 뒤 꺾이는 방향을 바꿔요.' },
+  { t: '두께 확인하기', fig: `<svg ${SVGW}><line x1="170" y1="14" x2="170" y2="156" stroke="rgba(255,255,255,.15)" stroke-width="2"/>
+      <circle cx="170" cy="85" r="52" fill="#cc2f29"/>
+      <clipPath id="tc"><circle cx="170" cy="85" r="52"/></clipPath>
+      <circle cx="222" cy="85" r="52" fill="rgba(212,166,75,.6)" clip-path="url(#tc)"/>
+      <circle cx="222" cy="85" r="52" fill="rgba(243,239,227,.15)" stroke="#fff" stroke-width="2.5" stroke-dasharray="7 5"/>
+      <text x="40" y="160" fill="#95a0ab" font-size="13" font-family="IBM Plex Sans KR,sans-serif">오른쪽 면 1/2 두께</text></svg>`,
+    b: '조준하면 오른쪽 <b>두께</b> 칸에 수구 뒤에서 목적구를 본 모습이 나와요. 점선 원이 수구이고, <b>금색으로 겹친 만큼</b>이 두께예요. 1/2, 1/4 같은 값도 함께 보여요. <b>그림을 좌우로 밀면</b> 두께를 바로 바꿀 수 있어요.' },
+  { t: '힘 주고 치기', fig: `<svg ${SVGW}>${tbl}
+      <circle cx="210" cy="85" r="9" fill="#f3efe3"/>
+      <rect x="40" y="81" width="150" height="8" rx="4" fill="#d9b47e"/><rect x="40" y="81" width="40" height="8" rx="4" fill="#2a1a12"/><rect x="186" y="81" width="4" height="8" fill="#4b7fc4"/>
+      <path d="M150 115 h-70" stroke="#d4a64b" stroke-width="3" marker-end="url(#ah)"/>
+      <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="#d4a64b"/></marker></defs>
+      <text x="74" y="138" fill="#ece6d8" font-size="13" font-family="IBM Plex Sans KR,sans-serif">뒤로 끌수록 세게 · 놓으면 샷</text></svg>`,
+    b: '<b>큐대를 잡고 뒤로 끌면</b> 힘이 세져요(오른쪽 게이지). <b>손을 떼면</b> 공이 나가요. 마음이 바뀌면 공 쪽으로 다시 밀어 힘을 0으로 만든 뒤 놓으면 취소돼요.' },
+  { t: '안내선 보는 법', fig: `<svg ${SVGW}>${tbl}
+      <circle cx="70" cy="110" r="9" fill="#f3efe3"/><line x1="70" y1="110" x2="200" y2="60" stroke="#fff" stroke-width="2"/>
+      <circle cx="200" cy="60" r="9" fill="none" stroke="#fff" stroke-dasharray="3 3"/><circle cx="216" cy="52" r="9" fill="#cc2f29"/>
+      <path d="M200 60 q30 30 50 70" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/>
+      <path d="M246 124 l6 10 l4 -12z" fill="#fff"/></svg>`,
+    b: '흰 실선은 수구가 <b>처음 부딪히는 곳</b>까지, 점선 원은 그때 수구의 위치예요. 점선 화살표는 <b>한 번 튕긴 뒤</b> 수구가 가는 방향이에요. 그 다음부터는 직접 계산해야 해요!' },
+];
+const TUT_M = TUT.map(x => ({ ...x }));
+TUT_M[0].b = '당구대 <b>아무 곳이나 문지르듯 끌면</b> 조준선이 손가락을 따라 천천히 돌아가요. <b>톡 누르면</b> 그 지점을 바로 겨눠요. 더 정밀하게는 오른쪽 아래 <b>휠</b>을 위아래로 굴리세요.';
+TUT_M[1].b = '오른쪽 위 <b>작은 공</b>을 누르면 큰 당점 판이 열려요. 원 하나가 1팁이에요. 위는 밀어치기, 아래는 끌어치기, 좌우는 쿠션 뒤 꺾임을 바꿔요.';
+TUT_M[2].b = '오른쪽 가운데 그림이 수구 뒤에서 목적구를 본 모습이에요. 점선 원이 수구이고, <b>금색으로 겹친 만큼</b>이 두께예요. <b>그림을 좌우로 밀면</b> 두께가 조금씩 바뀌어요. 큐 방향을 돌리는 것보다 정확해요.';
+TUT_M[3] = { t: '힘 주고 치기', fig: `<svg ${SVGW}>${tbl}
+      <rect x="28" y="26" width="26" height="118" rx="8" fill="#1a2028" stroke="#2d3743"/>
+      <rect x="28" y="26" width="26" height="62" rx="8" fill="#d4a64b" opacity=".85"/>
+      <rect x="38" y="60" width="6" height="70" rx="3" fill="#d9b47e"/>
+      <path d="M70 48 v50" stroke="#d4a64b" stroke-width="3" marker-end="url(#ah2)"/>
+      <defs><marker id="ah2" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="#d4a64b"/></marker></defs>
+      <circle cx="230" cy="85" r="9" fill="#f3efe3"/><rect x="110" y="81" width="100" height="8" rx="4" fill="#d9b47e"/>
+      <text x="86" y="140" fill="#ece6d8" font-size="13" font-family="IBM Plex Sans KR,sans-serif">아래로 끌수록 세게 · 놓으면 샷</text></svg>`,
+  b: '왼쪽 <b>힘 막대를 아래로 끌면</b> 큐대가 뒤로 당겨져요. <b>손을 떼면</b> 공이 나가요. 취소하려면 처음 누른 곳까지 다시 올린 뒤 놓으세요.' };
+let tutIdx = 0;
+function tutPaint() {
+  const L = isM ? TUT_M : TUT; const s = L[tutIdx];
+  $('tutStep').textContent = `${tutIdx + 1} / ${TUT.length}`;
+  $('tutTitle').textContent = s.t; $('tutFig').innerHTML = s.fig;
+  // 세로 배치에서는 당점·두께·휠이 당구대 아래에 있다
+  $('tutBody').innerHTML = !view.rot ? s.b : s.b.replace('오른쪽 아래 <b>휠</b>', '아래쪽 <b>휠</b>').replace('오른쪽 위 <b>작은 공</b>', '아래쪽 <b>작은 공</b>').replace('오른쪽 가운데 그림', '아래쪽 가운데 그림');
+  $('tutDots').innerHTML = TUT.map((_, i) => `<i class="${i === tutIdx ? 'on' : ''}"></i>`).join('');
+  $('tutPrev').hidden = tutIdx === 0;
+  $('tutNext').textContent = tutIdx === TUT.length - 1 ? '시작하기' : '다음';
+}
+function tutOpen() { tutIdx = 0; tutPaint(); $('tut').hidden = false; $('tutNext').focus(); }
+function tutClose() { $('tut').hidden = true; try { localStorage.setItem('hankyu.tutDone', '1'); } catch (e) {} }
+function tutSeen() { try { return localStorage.getItem('hankyu.tutDone') === '1'; } catch (e) { return false; } }
+$('tutNext').addEventListener('click', () => { if (tutIdx < TUT.length - 1) { tutIdx++; tutPaint(); } else tutClose(); });
+$('tutPrev').addEventListener('click', () => { if (tutIdx > 0) { tutIdx--; tutPaint(); } });
+$('tutSkip').addEventListener('click', tutClose);
+$('btnHelp').addEventListener('click', tutOpen);
+/* Pogl: 조작법 창 대신 당구대를 크게 가리지 않는 짧은 안내를 처음 한 번 */
+let hintTimer = null;
+function showPoglHint() {
+  try { if (localStorage.getItem('danggu.poglHint') === '1') return; localStorage.setItem('danggu.poglHint', '1'); } catch (e) {}
+  $('pgHint').innerHTML = isM ? '당구대를 끌어 <b>조준</b><br>왼쪽 힘 막대를 내렸다 놓으면 <b>샷</b>' : '당구대를 끌어 <b>조준</b><br>큐대를 뒤로 끌었다 놓으면 <b>샷</b>';
+  $('pgHint').hidden = false; clearTimeout(hintTimer); hintTimer = setTimeout(hidePoglHint, 8000);
+}
+function hidePoglHint() { clearTimeout(hintTimer); $('pgHint').hidden = true; }
+/** 게임에 들어갈 때 처음 한 번 조작을 알려 준다 */
+function firstGuide() { if (POGL) showPoglHint(); else if (!tutSeen()) tutOpen(); }
+
+/* 길게 누를 때 뜨는 메뉴·끌기 막기 */
+document.addEventListener('contextmenu', e => { if (!e.target.closest('.field, #lobbyLink')) e.preventDefault(); });
+document.addEventListener('dragstart', e => e.preventDefault());
+for (const el of [cv, strip, wheel, $('mThick'), $('thickView'), $('thickBig'), $('tipPad'), $('tipPadBig')]) {
+  el.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  el.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+}
+
+/* 화면 배치 */
+function applyLayout() {
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const small = Math.min(innerWidth, innerHeight) < 600;
+  isM = cfg.layout === 'phone' || (cfg.layout === 'auto' && ((coarse && small) || innerWidth < 900 || innerHeight < 560));
+  document.body.classList.toggle('m', isM);
+  document.body.classList.toggle('ads-on', ADS_ON);
+  document.body.classList.toggle('ads-side', ADS_ON && !isM && innerWidth >= 1300);
+  document.body.classList.toggle('ads-bottom', ADS_ON && !isM && innerWidth < 1300);
+  const portrait = isM && innerHeight > innerWidth;
+  isP = POGL && portrait; // Pogl은 가로 고정이 없어 세로에서도 친다
+  document.body.classList.toggle('portrait', isP);
+  $('rotateNote').hidden = !portrait || POGL;
+  if (portrait) $('rotateMsg').innerHTML = coarse ? '휴대폰을 <span>가로로</span> 돌려 주세요' : '창을 <span>가로로 더 넓혀</span> 주세요';
+  fit();
+}
+
+/* 메뉴 */
+function segBind(id, key, conv) {
+  const seg = $(id);
+  const paint = () => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(conv(b.dataset.v) === cfg[key])));
+  seg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { cfg[key] = conv(b.dataset.v); paint(); paintRules(); paintMenu(); }));
+  paint();
+}
+function paintRules() {
+  if (cfg.game === '8') {
+    $('rules').innerHTML = cfg.mode === 'solo'
+      ? '<b>포켓볼 혼자하기</b> — 15개를 모두 넣으면 끝. <b>8번은 마지막</b>에 넣어야 해요. 흰 공이 들어가거나 공을 못 맞히면 흰 공을 원하는 곳에 놓고 다시 쳐요.'
+      : '<b>8볼</b> — 처음 넣은 공으로 <b>솔리드(1~7)·스트라이프(9~15)</b>가 정해져요. 내 공을 다 넣고 <b>8번</b>을 넣으면 승리. 내 공을 먼저 맞혀야 하고, 흰 공이 들어가는 등 파울이면 상대가 흰 공을 원하는 곳에 놓고 쳐요. 8번이 일찍 들어가면 패배.';
+    return;
+  }
+  $('rules').innerHTML = cfg.game === '4'
+    ? `<b>4구</b> — 내 공으로 <b>빨간 공 2개</b>를 모두 맞히면 1점, 계속 칩니다. 상대 공을 맞히면 <b>파울 −1</b>. ${cfg.mode !== 'solo' ? '실패·파울이면 차례가 넘어가요.' : '혼자하기는 노란 공이 상대 공이에요.'}`
+    : `<b>3구 (쓰리쿠션)</b> — 내 공이 두 공을 모두 맞히되, <b>두 번째 공을 맞히기 전 쿠션 3번 이상</b>이면 1점. ${cfg.mode !== 'solo' ? '실패하면 차례가 넘어가요.' : ''}`;
+}
+segBind('segMode', 'mode', v => v); segBind('segGame', 'game', v => v); segBind('segTarget', 'target', Number); segBind('segLayout', 'layout', v => v); paintRules();
+setupWinter();
+$('start').addEventListener('click', () => {
+  if (cfg.mode === 'online') return createOnline();
+  leaveOnline(); $('menu').hidden = true; newGame(); gameBegin(); applyLayout(); firstGuide();
+});
+/* 게임 중에 연 설정 창은 닫고 하던 게임을 계속할 수 있다 (처음 화면·경기 끝 뒤에는 닫을 게임이 없다) */
+const PLAYING_PHASES = ['aim', 'place', 'stroke', 'moving', 'settle'];
+function menuClosable() { return !net && PLAYING_PHASES.includes(phase); }
+function openMenu() { $('menuClose').hidden = !menuClosable(); onlineError(''); paintMenu(); $('menu').hidden = false; $('menu').scrollTop = 0; }
+function closeMenu() { if (!menuClosable()) return false; $('menu').hidden = true; return true; }
+$('btnMenu').addEventListener('click', () => { if (net) return openLobby(); openMenu(); });
+$('menuClose').addEventListener('click', closeMenu);
+$('menu').addEventListener('pointerdown', e => { if (e.target === $('menu')) closeMenu(); });
+$('btnRack').addEventListener('click', () => { if (net || phase === 'moving' || phase === 'stroke') return; if (POOL) return newGame(); rack(); autoAim(); });
+$('again').addEventListener('click', () => {
+  if (net) { netSend({ type: 'rematch' }); $('again').disabled = true; $('again').textContent = '상대를 기다리는 중…'; return; }
+  $('over').hidden = true; newGame(); gameBegin();
+});
+$('overMenu').addEventListener('click', () => { $('over').hidden = true; leaveOnline(true); $('menu').hidden = false; });
+
+
+/* ---------- 온라인 같이하기 ----------
+ * 치는 사람 화면이 물리를 계산하고 결과(공 위치·점수)를 서버에 보낸다.
+ * 상대 화면은 같은 샷을 재생한 뒤, 도착한 결과로 공 위치를 맞춘다.
+ */
+const NICK_KEY = 'danggu.nick', ROOM_KEY = 'danggu.room';
+/* ---------- 사용 기록 (익명) ----------
+ * 날짜별 횟수만 서버에 쌓는다: 게임 시작·끝, 한 번 켜서 몇 판, 판당 시간, 안내선+ 사용, 광고가 뜨거나 못 뜬 이유.
+ * 개인 정보는 보내지 않는다. 기기마다 무작위 번호(did) 하나만 둬서 "하루에 몇 대" 세는 데만 쓴다.
+ */
+const TRACK = { q: [], ver: '', did: '', timer: null, off: false, sessionGames: 0, gameT0: 0, endKey: '', offered: new Set() };
+function trackInit() {
+  const T = TRACK, nat = window.DangguNative && window.DangguNative.isNative ? window.DangguNative : null;
+  T.off = location.protocol === 'file:' || /[?&]notrack/.test(location.search) || !apiBase();
+  T.plat = POGL ? 'pogl' : nat ? nat.platform : 'web';
+  T.did = load('danggu.did');
+  if (!T.did) { T.did = ((crypto.randomUUID && crypto.randomUUID()) || (Math.random().toString(36).slice(2) + Date.now().toString(36))).replace(/[^A-Za-z0-9]/g, '').slice(0, 32); store('danggu.did', T.did); }
+  if (nat) nat.App.getInfo().then(i => { T.ver = String(i.version || '?'); }, () => { T.ver = '?'; });
+  else T.ver = 'web';
+  document.addEventListener('visibilitychange', () => { if (document.hidden) trackFlush(true); });
+  addEventListener('pagehide', () => trackFlush(true));
+  track('open');
+}
+function track(e, k) {
+  const T = TRACK; if (T.off) return;
+  T.q.push({ e, mode: cfg.mode, game: cfg.game, k: k == null ? '' : String(k) });
+  if (T.q.length >= 25) trackFlush();
+  else if (!T.timer) T.timer = setTimeout(() => trackFlush(), 15000);
+}
+function trackFlush(leaving) {
+  const T = TRACK; clearTimeout(T.timer); T.timer = null;
+  if (T.off || !T.q.length) return;
+  if (!T.ver) { if (!leaving) T.timer = setTimeout(() => trackFlush(), 2000); return; } // 앱 버전을 아직 모름
+  const body = JSON.stringify({ did: T.did, plat: T.plat, ver: T.ver, ev: T.q.splice(0, 60) });
+  const url = apiBase() + '/api/events';
+  try {
+    if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }))) { if (T.q.length) trackFlush(leaving); return; }
+  } catch (e) {}
+  fetch(url, { method: 'POST', body, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {});
+  if (T.q.length) trackFlush(leaving);
+}
+/** 새 판 시작 (메뉴의 시작·다시 하기·온라인 새 판) */
+function gameBegin() { TRACK.gameT0 = Date.now(); track('game_start'); }
+/** 판이 끝남. 같은 판을 두 번 세지 않는다. */
+function gameEndTrack(key) {
+  const T = TRACK; if (key === T.endKey) return; T.endKey = key;
+  const min = T.gameT0 ? (Date.now() - T.gameT0) / 60000 : 0;
+  track('game_end', min < 3 ? 'lt3' : min < 5 ? '3-5' : min < 10 ? '5-10' : min < 20 ? '10-20' : '20+');
+  T.sessionGames++; track('session_game', Math.min(10, T.sessionGames));
+  if (itemsAllowed()) {
+    const mine = net ? [players[net.seat]] : players;
+    for (const p of mine) if (p) track('item_game', p.itemUsed || 0);
+  }
+}
+
+function apiBase() {
+  try {
+    const q = new URLSearchParams(location.search).get('api');
+    if (q && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(q)) return q; // 로컬 개발용
+  } catch (e) {}
+  return (CONFIG.API_BASE || '').replace(/\/+$/, '');
+}
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function store(key, val) { try { val == null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+function load(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
+function inviteLink(code) { return `${CONFIG.SITE || location.origin + location.pathname}?room=${code}`; }
+
+function paintMenu() {
+  const on = cfg.mode === 'online';
+  $('segTarget').closest('.ctl').hidden = cfg.game === '8';
+  $('onlineBox').hidden = !on;
+  $('start').textContent = on ? '방 만들기' : menuClosable() ? '새로 시작' : '시작';
+  const saved = load(ROOM_KEY);
+  const fresh = saved && Date.now() - saved.at < 2 * 60 * 60 * 1000;
+  $('resumeBtn').hidden = !(on && fresh);
+  if (fresh) $('resumeBtn').textContent = `진행 중이던 방 ${saved.code}(으)로 돌아가기`;
+}
+function onlineError(msg) { $('onlineErr').textContent = msg || ''; }
+function nickname() {
+  const n = $('nick').value.replace(/\s+/g, ' ').trim();
+  if (!n) { onlineError('닉네임을 입력해 주세요'); $('nick').focus(); return null; }
+  store(NICK_KEY, n); return n;
+}
+
+async function createOnline() {
+  onlineError('');
+  const name = nickname(); if (!name) return;
+  if (!apiBase()) return onlineError('온라인 서버가 아직 준비되지 않았어요');
+  $('start').disabled = true;
+  try {
+    const res = await fetch(`${apiBase()}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: cfg.game, target: cfg.target }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || '방을 만들지 못했어요');
+    connectOnline(data.code, null, name);
+  } catch (e) {
+    onlineError(e.message === 'Failed to fetch' ? '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요' : e.message);
+  } finally { $('start').disabled = false; }
+}
+function joinOnline() {
+  onlineError('');
+  const code = $('joinCode').value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(code)) { onlineError('방 코드 4글자를 입력해 주세요'); $('joinCode').focus(); return; }
+  const name = nickname(); if (!name) return;
+  if (!apiBase()) return onlineError('온라인 서버가 아직 준비되지 않았어요');
+  const saved = load(ROOM_KEY);
+  connectOnline(code, saved && saved.code === code ? saved.playerId : null, name);
+}
+$('joinBtn').addEventListener('click', joinOnline);
+$('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinOnline(); });
+$('resumeBtn').addEventListener('click', () => { const s = load(ROOM_KEY); if (s) connectOnline(s.code, s.playerId, load(NICK_KEY) || '플레이어'); });
+
+function connectOnline(code, playerId, name) {
+  leaveOnline();
+  net = { code, playerId, name, seat: -1, ws: null, state: null, ready: false, round: 0, applied: 0, myShot: 0,
+          replaying: 0, waitingState: null, retry: 0, timer: null, ping: null, closed: false, lastAim: '', aimAt: 0 };
+  cfg.mode = 'online';
+  $('menu').hidden = true;
+  openLobby('연결 중…');
+  openSocket();
+}
+function openSocket() {
+  const n = net; if (!n || n.closed) return;
+  const url = new URL(`${apiBase()}/api/rooms/${n.code}/ws`);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  url.searchParams.set('name', n.name);
+  if (n.playerId) url.searchParams.set('playerId', n.playerId);
+  if (NATIVE) url.searchParams.set('app', '1'); // 둘 다 앱이면 안내선+ 아이템을 쓴다
+  const ws = new WebSocket(url); n.ws = ws;
+  ws.onopen = () => {
+    n.retry = 0; clearInterval(n.ping);
+    n.ping = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 25000);
+  };
+  ws.onmessage = ev => {
+    if (ev.data === 'pong' || net !== n) return;
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    onNetMessage(m);
+  };
+  ws.onclose = () => {
+    clearInterval(n.ping);
+    if (net !== n || n.closed) return;
+    n.ready = false; netStatus();
+    const wait = Math.min(10000, 1000 * 2 ** n.retry++);
+    n.timer = setTimeout(openSocket, wait);
+  };
+}
+function netSend(msg) { if (net && net.ws && net.ws.readyState === 1) net.ws.send(JSON.stringify(msg)); }
+
+/** 온라인을 끝낸다. tellServer면 자리를 비운다(상대에게 나갔다고 알려짐). */
+function leaveOnline(tellServer) {
+  if (!net) return;
+  const n = net; n.closed = true;
+  if (tellServer) { try { n.ws && n.ws.readyState === 1 && n.ws.send(JSON.stringify({ type: 'leave' })); } catch (e) {} store(ROOM_KEY, null); }
+  clearTimeout(n.timer); clearInterval(n.ping);
+  setTimeout(() => { try { n.ws && n.ws.close(); } catch (e) {} }, 100);
+  net = null; $('netPill').hidden = true; $('lobby').hidden = true; $('btnRack').hidden = false;
+  if (tellServer && !POGL) { try { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u); } catch (e) {} }
+  segRepaint();
+}
+function segRepaint() { document.querySelectorAll('#segMode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cfg.mode))); paintMenu(); paintRules(); }
+
+function onNetMessage(m) {
+  const n = net;
+  if (m.type === 'welcome') {
+    n.playerId = m.playerId; n.seat = m.seat; n.ready = true;
+    store(ROOM_KEY, { code: n.code, playerId: m.playerId, at: Date.now() });
+    if (!POGL) { try { const u = new URL(location.href); u.searchParams.set('room', n.code); history.replaceState(null, '', u); } catch (e) {} } // Pogl iframe에서는 replaceState가 오류
+    return;
+  }
+  if (m.type === 'error') {
+    if (m.fatal) {
+      const msg = m.message; leaveOnline(); store(ROOM_KEY, null);
+      $('over').hidden = true; phase = 'menu'; cfg.mode = 'online'; segRepaint();
+      $('menu').hidden = false; onlineError(msg);
+    } else {
+      toast('잠깐만요', m.message, 'bad');
+      if (n.state) { n.replaying = 0; syncFromState(n.state, true); }
+    }
+    return;
+  }
+  if (m.type === 'aim') {
+    if ((phase !== 'aim' && phase !== 'place') || myTurnOnline()) return;
+    if (POOL && m.cx != null) { const c = cueBall(); c.x = m.cx; c.y = m.cy; c.in = false; }
+    aim.ang = m.ang; aim.power = m.power; aim.hx = m.hx; aim.hy = m.hy; aim.pulling = m.pulling;
+    n.remotePlus = !!m.plus;
+    guideDirty = true; syncUI(); return;
+  }
+  if (m.type === 'shot') {
+    if (m.by === n.seat || m.seq <= n.applied || n.replaying === m.seq) return;
+    startReplay(m); return;
+  }
+  if (m.type === 'state') onState(m);
+}
+
+function onState(s) {
+  const n = net; n.state = s;
+  n.seat = s.you;
+  store(ROOM_KEY, { code: n.code, playerId: n.playerId, at: Date.now() });
+  if (s.phase === 'waiting') {
+    if (n.round > 0) toast('상대가 나갔어요', '새 상대를 기다리는 중이에요', 'bad');
+    n.round = -1; phase = 'menu'; $('over').hidden = true;
+    openLobby(s.seats.filter(Boolean).length === 2 ? '연결 중…' : null);
+    netStatus(); return;
+  }
+  if (s.round !== n.round) {
+    if (s.phase === 'playing' && s.seq === 0) gameBegin();
+    // 새 판
+    n.round = s.round; n.applied = -1; n.myShot = 0; n.replaying = 0; n.waitingState = null;
+    cfg.game = s.game; cfg.target = s.target; setGeometry();
+    $('lobby').hidden = true; $('over').hidden = true;
+    $('metaLine').textContent = `${gameLabel(cfg.game)} · 온라인 ${n.code}${POOL ? '' : ` · 목표 ${cfg.target}점`}`;
+    const mk = (seat, ballId, oppId) => ({ name: (s.seats[seat] && s.seats[seat].name) || '빈자리', ball: ballId, opp: oppId, score: 0, run: 0, high: 0, shots: 0, itemUsed: 0, itemBonus: false });
+    players = POOL ? [mk(0, 'C'), mk(1, 'C')] : [mk(0, 'W', 'Y'), mk(1, 'Y', 'W')];
+    applyLayout();
+    firstGuide();
+  }
+  s.seats.forEach((st, i) => { if (players[i]) { players[i].name = st ? st.name : '나감'; players[i].off = !st || !st.connected; } });
+  if (s.items) s.items.forEach((it, i) => { if (players[i]) { players[i].itemUsed = it.used; players[i].itemBonus = it.bonus; } });
+  paintItems();
+  const animating = phase === 'stroke' || phase === 'moving';
+  if (animating) {
+    // 재생이 끝나면 맞춘다
+    if (s.seq > n.applied) n.waitingState = s;
+    renderScore(); netStatus(); return;
+  }
+  syncFromState(s, s.seq !== n.applied);
+}
+
+/** 서버 상태로 공·점수·차례를 맞춘다. */
+function syncFromState(s, changed) {
+  const n = net;
+  const prevCur = cur, wasAim = phase === 'aim' || phase === 'place';
+  if (s.balls) balls = s.balls.map(b => { const m = mkBall(b.id, b.kind, b.x, b.y, b.n); m.in = !!b.in; return m; }); else if (changed) rack();
+  if (POOL) pool = s.extra ? { groups: s.extra.groups.slice(), bih: s.extra.bih, broke: s.extra.broke, kitchen: s.extra.kitchen } : { groups: [null, null], bih: true, broke: false, kitchen: true };
+  s.stats.forEach((st, i) => Object.assign(players[i], st));
+  cur = s.cur; n.replaying = 0; guideDirty = true;
+  if (prevCur !== cur || changed) n.remotePlus = false;
+  const fresh = changed && s.seq > 0 && s.seq > n.applied;
+  if (fresh && s.lastToast && s.lastToast.msg && n.myShot !== s.seq) {
+    const t = s.lastToast;
+    toast(t.msg, t.sub.replace(/ · .+ 차례$/, '') + (s.phase === 'playing' ? (s.cur === n.seat ? ' · 내 차례' : ` · ${players[s.cur].name} 차례`) : ''), t.tone);
+    if (t.tone === 'good' && shotLog) celebrate(shotLog, (players[s.cur] && players[s.cur].run) || 1);
+  }
+  n.applied = s.seq; n.waitingState = null;
+  if (s.phase === 'finished') { phase = 'over'; renderScore(); onlineOver(); netStatus(); return; }
+  phase = POOL && pool.bih && s.cur === n.seat && !s.pending ? 'place' : 'aim'; renderScore();
+  if (changed || prevCur !== cur || !wasAim) autoAim(); else syncUI();
+  netStatus();
+  // 내 샷이 결과 없이 남아 있으면(쳤는데 새로고침 등) 바로 계산해서 보낸다
+  if (s.pending && s.pending.seq > n.applied) {
+    if (s.pending.by === n.seat && n.myShot !== s.pending.seq) fastForward(s.pending);
+    else if (s.pending.by !== n.seat && n.replaying !== s.pending.seq) startReplay(s.pending);
+  }
+}
+
+function startReplay(shot) {
+  const n = net; if (!n || !players.length) return;
+  n.replaying = shot.seq; cur = shot.by;
+  if (POOL && shot.cx != null) { const c = cueBall(); c.x = shot.cx; c.y = shot.cy; c.in = false; }
+  aim.ang = shot.ang; aim.power = shot.power; aim.hx = shot.hx; aim.hy = shot.hy; aim.pulling = false;
+  hideLoupe(0); guideDirty = true;
+  phase = 'stroke'; syncUI(); renderScore();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  stroke = { t0: performance.now(), dur: reduce ? 0 : 140 };
+  n.replayAt = performance.now();
+  netStatus();
+}
+/** 상대 샷 재생이 끝났을 때: 결과가 와 있으면 맞추고, 아니면 기다린다. */
+function settleReplay() {
+  const n = net;
+  phase = 'settle';
+  if (n.waitingState) { const s = n.waitingState; n.replaying = 0; syncFromState(s, true); }
+}
+
+/** 내 샷 결과를 화면 재생 없이 바로 계산 (새로고침 뒤 이어받기). */
+function fastForward(shot) {
+  const n = net;
+  n.myShot = shot.seq; cur = shot.by;
+  aim.ang = shot.ang; aim.power = shot.power; aim.hx = shot.hx; aim.hy = shot.hy;
+  const c = cueBall();
+  if (POOL && shot.cx != null) { c.x = shot.cx; c.y = shot.cy; c.in = false; }
+  strike(c, Math.cos(aim.ang), Math.sin(aim.ang), speed(), aim.hx, aim.hy);
+  shotLog = { cue: c.id, hits: [], cush: 0, potted: [] };
+  for (let i = 0; i < 600 * 60 && !balls.every(isStopped); i++) { const ev = []; step(balls, DT, ev); logEvents(ev); }
+  evaluate();
+}
+
+function sendResult(msg, sub, tone, poolInfo) {
+  const n = net;
+  netSend({ type: 'result', seq: n.myShot, balls: balls.map(b => ({ id: b.id, kind: b.kind, n: b.n, in: b.in, x: b.x, y: b.y })),
+            stats: players.map(p => ({ score: p.score, run: p.run, high: p.high, shots: p.shots })), toast: { msg, sub, tone },
+            ...(poolInfo ? { cur: poolInfo.cur, winner: poolInfo.winner, extra: { groups: pool.groups, bih: pool.bih, broke: pool.broke, kitchen: pool.kitchen } } : {}) });
+  n.applied = n.myShot;
+}
+
+/** 매 프레임: 내 조준을 상대에게 보내고, 상대 결과가 늦으면 맞춘다. */
+function netTick(now) {
+  const n = net;
+  if ((canAct() || canPlace()) && now - n.aimAt > 80) {
+    const c = cueBall();
+    const key = [aim.ang.toFixed(4), aim.power, aim.hx, aim.hy, aim.pulling, plusArmed, POOL ? c.x.toFixed(1) + ',' + c.y.toFixed(1) : ''].join();
+    if (key !== n.lastAim) { n.lastAim = key; n.aimAt = now; netSend({ type: 'aim', ang: aim.ang, power: aim.power, hx: aim.hx, hy: aim.hy, pulling: aim.pulling, ...(plusArmed ? { plus: true } : {}), ...(POOL ? { cx: c.x, cy: c.y } : {}) }); }
+  }
+  // 결과가 왔는데 재생이 너무 오래 걸리면(창이 가려졌던 경우 등) 바로 맞춘다
+  if (n.waitingState && n.replaying && (document.hidden || now - n.replayAt > 15000)) { const s = n.waitingState; n.replaying = 0; syncFromState(s, true); }
+}
+
+function netStatus() {
+  const n = net, pill = $('netPill');
+  $('btnRack').hidden = !!n;
+  if (!n) { pill.hidden = true; return; }
+  pill.hidden = false; pill.className = 'netpill';
+  const s = n.state;
+  if (!n.ready) { pill.textContent = '다시 연결하는 중…'; pill.classList.add('off'); return; }
+  if (!s || s.phase === 'waiting') { pill.textContent = `방 ${n.code} · 상대 기다리는 중`; return; }
+  if (s.phase === 'finished') { pill.textContent = '경기 끝'; return; }
+  const other = s.seats[1 - n.seat];
+  if (other && !other.connected) { pill.textContent = '상대 연결 끊김'; pill.classList.add('off'); return; }
+  if (s.cur === n.seat) { pill.textContent = s.pending ? '공이 움직이는 중' : '내 차례'; if (!s.pending) pill.classList.add('me'); }
+  else pill.textContent = `${(other && other.name) || '상대'} 차례`;
+}
+
+function openLobby(status) {
+  const n = net; if (!n) return;
+  $('lobbyCode').textContent = n.code;
+  const s = n.state;
+  $('lobbyGame').textContent = s ? (s.game === '8' ? '포켓볼 (8볼)' : `${s.game === '4' ? '4구' : '3구'} · 목표 ${s.target}점`) : '';
+  $('lobbyLink').value = inviteLink(n.code);
+  const playing = s && s.phase !== 'waiting';
+  $('lobbyTitle').innerHTML = status ? esc(status) : playing ? `방 <span>${n.code}</span>` : '상대를 <span>기다리는 중</span>';
+  $('lobbyText').textContent = playing ? '방 나가기를 누르면 상대에게 나갔다고 알려지고 이 판은 끝나요.'
+    : `친구에게 ${POGL ? '' : '링크나 '}방 코드를 보내 주세요. 친구가 들어오면 바로 시작해요.`;
+  $('copyErr').textContent = '';
+  $('lobbyClose').hidden = !playing;
+  $('lobby').hidden = false;
+}
+$('lobbyClose').addEventListener('click', () => { $('lobby').hidden = true; });
+$('lobbyLeave').addEventListener('click', () => { leaveOnline(true); phase = 'menu'; cfg.mode = 'online'; segRepaint(); $('menu').hidden = false; });
+/** 잠깐 만든 입력칸의 글을 골라 복사한다. 성공했는지 돌려준다. */
+function execCopy(text) {
+  const prev = document.activeElement, area = document.createElement('textarea');
+  area.value = text; area.readOnly = true; // 휴대폰에서 화면 키보드가 뜨지 않게
+  area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(area);
+  let ok = false;
+  try { area.focus({ preventScroll: true }); area.select(); area.setSelectionRange(0, text.length); ok = document.execCommand('copy'); } catch (e) {}
+  area.remove();
+  try { if (prev) prev.focus({ preventScroll: true }); } catch (e) {}
+  return ok;
+}
+/** 다른 출처 iframe(Pogl) 안에서는 navigator.clipboard가 막혀 있어 execCommand를 먼저 쓴다 (클릭 직후라야 되므로 앞에 await를 두지 않는다) */
+async function copyText(text) {
+  let framed = true;
+  try { framed = window.self !== window.top; } catch (e) {}
+  if (framed && execCopy(text)) return true;
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  return !framed && execCopy(text);
+}
+function flashButton(btn, label, back) { btn.textContent = label; setTimeout(() => btn.textContent = back, 1500); }
+$('copyLink').addEventListener('click', async () => {
+  if (await copyText($('lobbyLink').value)) return flashButton($('copyLink'), '복사됨', '복사');
+  $('lobbyLink').select(); flashButton($('copyLink'), '복사 실패', '복사');
+});
+$('copyCode').addEventListener('click', async () => {
+  const code = net ? net.code : $('lobbyCode').textContent;
+  $('copyErr').textContent = '';
+  if (await copyText(code)) return flashButton($('copyCode'), '복사됨', '코드 복사');
+  $('copyErr').textContent = `복사하지 못했어요. 방 코드 ${code}를 직접 알려 주세요`;
+});
+
+function onlineOver() {
+  const n = net, s = n.state;
+  const winner = s && s.winner != null ? s.winner : cur;
+  $('overTitle').innerHTML = winner === n.seat ? '내가 <span>이겼어요</span>' : `${esc(players[winner].name)} <span>승리</span>`;
+  $('overText').innerHTML = (POOL && s && s.lastToast ? esc(s.lastToast.sub) + '<br>' : '') + players.map((q, i) => `${esc(q.name)}${i === n.seat ? ' (나)' : ''} <b>${q.score}${POOL ? '개' : '점'}</b>${POOL && pool.groups[i] ? ' ' + GROUP_NAME[pool.groups[i]] : ''} (샷 ${q.shots}${POOL ? '' : `, 하이런 ${q.high}`})`).join('<br>');
+  const mine = s && s.rematch[n.seat], theirs = s && s.rematch[1 - n.seat];
+  $('again').disabled = !!mine;
+  $('again').textContent = mine ? '상대를 기다리는 중…' : theirs ? '다시 하기 (상대가 원해요)' : '다시 하기';
+  $('overMenu').textContent = '방 나가기';
+  $('over').hidden = false; syncUI(); gameEndTrack(`${net.code}-${net.round}`); appGameOverAd(`${net.code}-${net.round}`);
+}
+
+function bootOnline() {
+  const nick = load(NICK_KEY); if (nick) $('nick').value = nick;
+  let code = null;
+  // Pogl에는 초대 링크가 없다 (주소의 room 값은 플랫폼 것일 수 있어 읽지 않는다)
+  if (!POGL) { try { code = (new URLSearchParams(location.search).get('room') || '').toUpperCase(); } catch (e) {} }
+  if (code && /^[A-Z0-9]{4}$/.test(code)) {
+    cfg.mode = 'online'; segRepaint();
+    $('joinCode').value = code;
+    const saved = load(ROOM_KEY);
+    if (saved && saved.code === code && nick) return connectOnline(code, saved.playerId, nick);
+    $('nick').focus();
+  }
+  paintMenu();
+}
+
+
+/* ---------- 앱(스토어 버전)에서만: 광고·진동·공유·초대 링크·뒤로가기 ----------
+ * window.DangguNative는 앱 빌드(app/)에서만 들어온다. 웹 사이트에서는 아무것도 하지 않는다.
+ */
+const NATIVE = window.DangguNative && window.DangguNative.isNative ? window.DangguNative : null;
+/* 전면 광고: 경기가 끝날 때, 5판마다 한 번이고 앞 광고와 30분 넘게 떨어져 있을 때만 (연달아 즐길 수 있게) */
+const AD_EVERY_GAMES = 5, AD_GAP_MS = 30 * 60 * 1000;
+const AD_KEY = 'danggu.ad';
+let adState = { ready: false, loaded: false, lastKey: '', rewardLoaded: false, rewardBusy: false };
+function adMemo() { const v = load(AD_KEY); return v && typeof v === 'object' ? v : { games: 0, lastAt: 0 }; }
+
+function appHaptic(kind) {
+  if (!NATIVE) return;
+  try {
+    if (kind === 'shot') NATIVE.Haptics.impact({ style: NATIVE.ImpactStyle.Light });
+    else NATIVE.Haptics.notification({ type: NATIVE.NotificationType.Success });
+  } catch (e) {}
+}
+
+async function askTracking() {
+  if (NATIVE.platform !== 'ios') return;
+  let status = 'notDetermined';
+  try { ({ status } = await NATIVE.AdMob.trackingAuthorizationStatus()); } catch (e) { return; }
+  if (status !== 'notDetermined') return;
+  $('att').hidden = false;
+  await new Promise(res => $('attOk').addEventListener('click', res, { once: true }));
+  $('att').hidden = true;
+  await NATIVE.AdMob.requestTrackingAuthorization().catch(() => {});
+}
+function loadInterstitial() {
+  if (!adState.ready || adState.loaded || !NATIVE.ads.interstitial) return;
+  NATIVE.AdMob.prepareInterstitial({ adId: NATIVE.ads.interstitial, isTesting: NATIVE.ads.testing })
+    .then(() => { adState.loaded = true; track('inter_load', 'ok'); }, () => { track('inter_load', 'fail'); setTimeout(loadInterstitial, 60000); });
+}
+async function startAppAds() {
+  const { AdMob } = NATIVE;
+  try {
+    const info = await AdMob.requestConsentInfo();
+    if (info.isConsentFormAvailable && info.status === 'REQUIRED') await AdMob.showConsentForm();
+  } catch (e) {}
+  await askTracking();
+  try { await AdMob.initialize({ initializeForTesting: NATIVE.ads.testing }); } catch (e) { track('ad_init', 'fail'); return; }
+  track('ad_init', 'ok');
+  adState.ready = true; loadInterstitial(); loadReward();
+}
+/** 경기가 끝나 결과 창이 뜰 때. 같은 경기에서 두 번 띄우지 않는다. */
+function appGameOverAd(key) {
+  if (!NATIVE || key === adState.lastKey) return;
+  adState.lastKey = key;
+  const memo = adMemo(); memo.games = (memo.games || 0) + 1;
+  const few = memo.games < AD_EVERY_GAMES, gap = Date.now() - (memo.lastAt || 0) < AD_GAP_MS;
+  const due = !few && !gap;
+  // 왜 띄웠는지·못 띄웠는지 남긴다
+  track('inter_check', few ? 'few_games' : gap ? 'gap' : !adState.ready ? 'not_ready' : !adState.loaded ? 'not_loaded' : 'shown');
+  if (!due || !adState.ready || !adState.loaded) { store(AD_KEY, memo); return; }
+  memo.games = 0; memo.lastAt = Date.now(); store(AD_KEY, memo);
+  adState.loaded = false;
+  setTimeout(() => {
+    NATIVE.AdMob.showInterstitial().catch(() => track('inter_fail')).finally(() => setTimeout(loadInterstitial, 1000));
+  }, 1200); // 결과를 잠깐 본 뒤
+}
+
+function isTestAd(id) { return NATIVE.ads.testing || String(id).startsWith('ca-app-pub-3940256099942544/'); }
+
+/* ---------- 안내선+ 아이템 (앱, Pogl) ----------
+ * 이번 샷만 수구가 쿠션(또는 공)에 한 번 더 튕기는 것까지 안내선을 보여 준다.
+ * 한 판에 사람마다 3번, 다 쓰면 광고를 보고 한 번 더 (판마다 한 번).
+ * 온라인은 두 사람 다 앱일 때만 (서버가 횟수를 센다). 웹에는 광고가 없어서 아이템도 없다.
+ * Pogl: 혼자하기·같이하기에서만 사람마다 3번, 광고 충전 없음. 다 쓴 뒤 더 누르면 알려 주고 판마다 한 번 기록한다.
+ */
+const ITEM_BASE = 3;
+let plusArmed = false;
+function itemsAllowed() {
+  if (!players.length) return false;
+  if (POGL) return !net;
+  if (!NATIVE) return false;
+  if (net) return !!(net.state && net.state.itemsOn);
+  return true;
+}
+function itemLeft(i) { const p = players[i]; return p ? Math.max(0, ITEM_BASE + (p.itemBonus ? 1 : 0) - (p.itemUsed || 0)) : 0; }
+/** 지금 그리는 안내선이 안내선+인지: 내 차례면 내가 켰는지, 온라인 상대 차례면 상대가 켰는지 */
+function plusShown() {
+  if (!itemsAllowed()) return false;
+  if (net && !myTurnOnline()) return !!net.remotePlus;
+  return plusArmed;
+}
+function itemBadge(i) {
+  if (!itemsAllowed()) return '';
+  const left = itemLeft(i);
+  return `<span class="pitem${left ? '' : ' out'}" title="안내선+ 남은 횟수">+${left}</span>`;
+}
+function paintItems() {
+  const on = itemsAllowed();
+  $('plusRow').hidden = !on; $('mPlus').hidden = !on;
+  if (!on) return;
+  const i = net ? net.seat : cur, left = itemLeft(i), p = players[i];
+  const canAd = !!NATIVE && !left && !p.itemBonus && !!NATIVE.ads.rewarded; // Pogl(NATIVE 없음)에는 광고 충전이 없다
+  const mine = canAct() && (!net || cur === net.seat);
+  if (canAd && mine) { const ok = `${TRACK.gameT0}-${i}`; if (!TRACK.offered.has(ok)) { TRACK.offered.add(ok); track('reward_offer'); } }
+  for (const [id, big] of [['plusBtn', true], ['mPlus', false]]) {
+    const b = $(id);
+    b.classList.toggle('ad', canAd);
+    b.setAttribute('aria-pressed', String(plusArmed && left > 0));
+    if (canAd) b.innerHTML = big ? '<i>AD</i> 광고 보고 안내선+ 1번 더' : '<i>AD</i> +1';
+    else b.innerHTML = big ? `안내선+ <b>×${left}</b>` : `${POGL ? '안내선+' : '+'} <b>${left}</b>`;
+    // Pogl에서는 다 써도 누를 수 있게 두고(흐리게만) 누르면 이유를 알려 준다
+    b.disabled = !mine || (!left && !canAd && !POGL);
+    b.classList.toggle('spent', POGL && !left);
+    b.title = canAd ? '광고를 보면 안내선+를 한 번 더 쓸 수 있어요 (한 판에 한 번)' : '이번 샷만 쿠션 한 번 더 보기';
+  }
+  $('plusHelp').textContent = plusArmed && left ? '켜짐 · 이번 샷에 1번 써요' : canAd ? '다 썼어요 · 한 판에 한 번 광고로 충전' : left ? '이번 샷만 쿠션 한 번 더 보기' : '이번 판에는 다 썼어요';
+}
+function onPlus() {
+  if (!itemsAllowed() || !canAct()) return;
+  const left = itemLeft(net ? net.seat : cur);
+  if (left > 0) {
+    plusArmed = !plusArmed;
+    if (plusArmed && !guideOn) { guideOn = true; $('guideOn').checked = true; $('mGuide').setAttribute('aria-pressed', 'true'); }
+    guideDirty = true; paintItems(); appHaptic('shot'); return;
+  }
+  if (POGL) return itemSpent();
+  if (!players[cur].itemBonus && NATIVE.ads.rewarded) watchItemAd();
+}
+/** Pogl: 다 쓴 뒤 더 쓰려고 누름. 같은 사람·같은 판은 한 번만 센다 */
+function itemSpent() {
+  const p = players[cur];
+  toast('이번 판에는 다 썼어요', '새 판에서 다시 3번 쓸 수 있어요', 'bad');
+  if (!p.moreSent) { p.moreSent = true; track('item_more'); }
+}
+$('plusBtn').addEventListener('click', onPlus);
+$('mPlus').addEventListener('click', onPlus);
+
+function loadReward() {
+  if (!adState.ready || adState.rewardLoaded || !NATIVE.ads.rewarded) return;
+  NATIVE.AdMob.prepareRewardVideoAd({ adId: NATIVE.ads.rewarded, isTesting: isTestAd(NATIVE.ads.rewarded) })
+    .then(() => { adState.rewardLoaded = true; track('reward_load', 'ok'); }, () => { track('reward_load', 'fail'); setTimeout(loadReward, 60000); });
+}
+/** 보상형 광고를 끝까지 보면 안내선+ 1번 (자리마다 한 판에 한 번) */
+function watchItemAd() {
+  if (adState.rewardBusy) return;
+  track('reward_click');
+  if (!adState.ready || !adState.rewardLoaded) { track('reward_notready'); toast('광고를 불러오는 중이에요', '잠시 뒤 다시 눌러 주세요', 'bad'); loadReward(); return; }
+  const { AdMob, RewardAdPluginEvents: E } = NATIVE;
+  const who = cur, round = net ? net.round : 0;
+  let rewarded = false, failed = false; const handles = [];
+  adState.rewardBusy = true; adState.rewardLoaded = false;
+  const finish = () => {
+    if (!adState.rewardBusy) return;
+    adState.rewardBusy = false;
+    handles.forEach(h => h.then(x => x.remove()).catch(() => {}));
+    setTimeout(loadReward, 1000);
+    track(rewarded ? 'reward_done' : 'reward_skip', rewarded ? '' : failed ? 'fail' : 'close');
+    if (!rewarded) return;
+    if (net && (net.round !== round || !net.state || net.state.phase !== 'playing')) return;
+    players[who].itemBonus = true;
+    if (net) netSend({ type: 'itemAd' });
+    if (canAct() && cur === who) { plusArmed = true; guideDirty = true; }
+    renderScore(); syncUI();
+    toast('안내선+ 1번 충전', '이번 샷에 켜 두었어요', 'good');
+  };
+  handles.push(AdMob.addListener(E.Rewarded, () => { rewarded = true; }));
+  handles.push(AdMob.addListener(E.Dismissed, finish));
+  handles.push(AdMob.addListener(E.FailedToShow, () => { failed = true; finish(); }));
+  AdMob.showRewardVideoAd().then(() => { rewarded = true; }, () => { failed = true; finish(); });
+}
+
+/** 초대 링크(danggu.ohsangplay.com/?room=코드, danggu://join?room=코드)로 앱이 열렸을 때 */
+function openInvite(url) {
+  let code = '';
+  try {
+    const u = new URL(url);
+    code = (u.searchParams.get('room') || u.pathname.replace(/\//g, '') || '').toUpperCase();
+  } catch (e) { return; }
+  if (!/^[A-Z0-9]{4}$/.test(code)) return;
+  if (net && net.code === code) return;
+  $('over').hidden = true; $('tut').hidden = true;
+  cfg.mode = 'online'; segRepaint();
+  $('joinCode').value = code;
+  const nick = load(NICK_KEY), saved = load(ROOM_KEY);
+  if (nick) return connectOnline(code, saved && saved.code === code ? saved.playerId : null, nick);
+  leaveOnline(); phase = 'menu'; $('menu').hidden = false; $('nick').focus();
+  onlineError('닉네임을 넣고 코드로 입장을 눌러 주세요');
+}
+
+/** 안드로이드 뒤로가기: 열린 창부터 닫고, 게임 중이면 메뉴, 메뉴에서는 앱을 내린다 */
+function onBack() {
+  for (const id of ['spinPop', 'thickPop', 'tut', 'rotateNote']) if (!$(id).hidden) { $(id).hidden = true; hideLoupe(0); return; }
+  if (!$('lobby').hidden && !$('lobbyClose').hidden) { $('lobby').hidden = true; return; }
+  if (!$('menu').hidden && closeMenu()) return;
+  if ($('menu').hidden && $('over').hidden && $('lobby').hidden && $('att').hidden) {
+    if (net) return openLobby();
+    openMenu(); return;
+  }
+  NATIVE.App.minimizeApp().catch(() => {});
+}
+
+function bootApp() {
+  if (!NATIVE) return;
+  document.body.classList.add('in-app');
+  try { NATIVE.StatusBar.hide().catch(() => {}); } catch (e) {}
+  NATIVE.App.addListener('appUrlOpen', ev => openInvite(ev.url));
+  NATIVE.App.getLaunchUrl().then(r => { if (r && r.url) openInvite(r.url); }).catch(() => {});
+  NATIVE.App.addListener('backButton', onBack);
+  NATIVE.App.addListener('pause', () => trackFlush(true));
+  for (const [id, page] of [['privacyLink', 'privacy.html'], ['termsLink', 'terms.html']]) $(id).addEventListener('click', e => { e.preventDefault(); NATIVE.Browser.open({ url: (CONFIG.SITE || '') + page }).catch(() => {}); });
+  // 공유 창의 '복사'는 글자만 복사하는 앱이 있어서 링크를 글 안에 넣는다. 복사 버튼은 링크만 복사한다.
+  $('shareLink').hidden = false;
+  $('shareLink').addEventListener('click', () => {
+    const link = $('lobbyLink').value;
+    NATIVE.Share.share({ title: '오늘도 당구', text: `같이 당구 쳐요! 방 코드 ${net ? net.code : ''}\n${link}`, dialogTitle: '친구 초대' }).catch(() => {});
+  });
+  // 앱은 늘 휴대폰 가로 화면이라 화면 고르기를 숨긴다
+  cfg.layout = 'auto'; $('segLayout').closest('.ctl').hidden = true; applyLayout();
+  startAppAds();
+}
+
+/* ---------- Pogl 빌드에서만 ---------- */
+function bootPogl() {
+  if (!POGL) return;
+  document.body.classList.add('pogl');
+  for (const el of [document.querySelector('.top'), $('score'), $('mLeft'), $('mRight')]) el.setAttribute('data-pogl-ui', 'overlay');
+  $('segLayout').closest('.ctl').hidden = true; // 화면 배치는 자동
+  $('inviteCtl').hidden = true; $('copyCode').hidden = false; // 초대는 방 코드만
+  // 시작 메뉴가 열려 있는 동안만 표시 (Pogl 자동 검사가 이 버튼으로 게임에 들어간다)
+  const mark = () => $('menu').hidden ? $('start').removeAttribute('data-pogl-card') : $('start').setAttribute('data-pogl-card', 'start');
+  new MutationObserver(mark).observe($('menu'), { attributes: true, attributeFilter: ['hidden'] });
+  mark();
+}
+
+/* 루프 */
+let last = performance.now(), acc = 0;
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (phase === 'stroke' && stroke && now - stroke.t0 >= stroke.dur) release();
+  if (phase === 'moving') {
+    acc += dt;
+    while (acc >= DT) { const ev = []; step(balls, DT, ev); logEvents(ev); acc -= DT; }
+    if (balls.every(isStopped)) { acc = 0; if (net && net.replaying) settleReplay(); else evaluate(); }
+  }
+  if (phase === 'aim' && guideDirty && players.length) {
+    const c = cueBall();
+    guide = simulateGuide(balls, c.id, Math.cos(aim.ang), Math.sin(aim.ang), speed(), aim.hx, aim.hy, plusShown() ? 1 : 0);
+    guideDirty = false;
+  }
+  if (net) netTick(now);
+  draw(); if (loupeOn && phase === 'aim') drawLoupe(); requestAnimationFrame(loop);
+}
+
+// 메뉴 뒤로 보이는 첫 화면: 4구 배치 미리보기
+newGame(); phase = 'menu';
+addEventListener('resize', () => { applyLayout(); });
+bootPogl();
+applyLayout(); syncUI(); requestAnimationFrame(loop);
+bootOnline();
+bootApp();
+trackInit();
+// Pogl: 처음 열 때 시작 버튼에 초점 (Enter로 시작). iframe이 조작 전 초점 이동을 막아 둔 곳에서는 부르지 않는다 (막힌 호출은 오류로 남는다)
+const fp = document.featurePolicy, focusBlocked = !!fp && fp.features().includes('focus-without-user-activation') && !fp.allowsFeature('focus-without-user-activation');
+if (POGL && !$('menu').hidden && !focusBlocked) $('start').focus({ preventScroll: true });
+</script>
+
+<script src="pogl-ready.js"></script>
+</body>
+</html>
